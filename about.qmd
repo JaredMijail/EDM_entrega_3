@@ -1,0 +1,9 @@
+---
+title: "Acerca de"
+---
+
+Este sitio contiene la tercera entrega de Estadística Descriptiva Multivariada de la Universidad Nacional de Colombia.
+
+La página principal redirige a la sección **Construcción de ACM**, donde se documenta la selección de variables, el tratamiento de los datos, la discretización de las variables cuantitativas, la agrupación de categorías poco frecuentes, el ajuste del análisis de correspondencias múltiples y el criterio de Benzécri.
+
+El conjunto de datos utilizado es la base enriquecida de PetFinder.my, con 14.993 anuncios y 31 variables.

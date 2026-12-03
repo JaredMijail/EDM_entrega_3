@@ -1,0 +1,10 @@
+_site/
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+*.html
+!acm.html
+
+/.quarto/
+**/*.quarto_ipynb

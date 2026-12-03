@@ -1,0 +1,62 @@
+/* ==========================================================================
+   EDM_entrega_3 — estilos del sitio
+   Paleta tomada de la segunda entrega: azul académico, azul petróleo,
+   ámbar y verde teal.
+   ========================================================================== */
+
+:root {
+  --acm-primary: #1a3a5c;
+  --acm-secondary: #2e7d9a;
+  --acm-accent: #d97706;
+  --acm-teal: #0f766e;
+  --acm-danger: #dc2626;
+  --acm-text: #1f2937;
+  --acm-muted: #4b5563;
+  --acm-border: #e2e8f0;
+}
+
+.quarto-title .title {
+  color: var(--acm-primary);
+}
+
+.quarto-title .subtitle {
+  color: var(--acm-muted);
+}
+
+h1, h2, h3 {
+  color: var(--acm-primary);
+}
+
+a {
+  color: var(--acm-secondary);
+}
+
+a:hover {
+  color: var(--acm-accent);
+}
+
+.callout-note {
+  border-left-color: var(--acm-secondary);
+}
+
+.callout-tip {
+  border-left-color: var(--acm-teal);
+}
+
+.callout-warning {
+  border-left-color: var(--acm-accent);
+}
+
+.table > :not(caption) > * > * {
+  border-color: var(--acm-border);
+}
+
+figcaption {
+  color: var(--acm-muted);
+  font-size: 0.9em;
+}
+
+/* Evita que las tablas anchas se salgan del contenedor */
+.cell-output-display {
+  overflow-x: auto;
+}

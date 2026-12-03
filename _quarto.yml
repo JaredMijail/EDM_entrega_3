@@ -1,0 +1,40 @@
+project:
+  type: website
+  output-dir: _site
+  render:
+    - "*.qmd"
+
+website:
+  title: "EDM_entrega_3"
+  description: >-
+    Tercera entrega: construcción de un análisis de correspondencias múltiples
+    para el conjunto de datos PetFinder enriquecido.
+  page-navigation: true
+  back-to-top-navigation: true
+  navbar:
+    pinned: true
+    left:
+      - href: index.qmd
+        text: Inicio
+      - href: acm.qmd
+        text: ACM
+      - href: about.qmd
+        text: Acerca de
+  page-footer:
+    left: "Universidad Nacional de Colombia"
+    center: "EDM — Estadística Descriptiva Multivariada"
+    right: "Tercera entrega"
+
+format:
+  html:
+    theme: cosmo
+    css: styles.css
+    toc: true
+    toc-depth: 3
+    toc-title: "Contenido"
+    code-fold: true
+    code-summary: "Ver código"
+    lang: es
+    fig-align: center
+
+editor: visual

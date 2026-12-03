@@ -1,0 +1,12 @@
+---
+title: "Redirigiendo al ACM"
+format:
+  html:
+    include-in-header:
+      text: |
+        <meta http-equiv="refresh" content="0; url=acm.html">
+---
+
+Redirigiendo a la sección **Construcción de ACM**.
+
+Si la redirección no funciona, abre [este enlace](acm.html).
