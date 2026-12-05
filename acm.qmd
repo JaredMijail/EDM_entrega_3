@@ -528,7 +528,7 @@ k80_txt <- if (length(k80) > 0) {
 #| fig-cap: "Valores propios del ACM. La línea roja marca la inercia media 100/p."
 
 factoextra::fviz_eig(
-  res_mca, addlabels = TRUE,
+  res_mca, addlabels = FALSE, ncp = nrow(eig),
   barfill = "#2e7d9a", barcolor = "white"
 ) +
   ggplot2::geom_hline(
@@ -758,7 +758,6 @@ Los porcentajes corregidos se calculan como $\tau_k = 100\,\lambda_k^{*} / \sum_
 #| echo: false
 
 eig |>
-  dplyr::filter(dim <= 10) |>
   dplyr::transmute(
     `Dimensión` = dim,
     `λ` = fmt(lambda, 4),
@@ -779,7 +778,6 @@ eig |>
 #| fig-cap: "Comparación entre el porcentaje bruto y el porcentaje corregido por Benzécri."
 
 d_benz <- eig |>
-  dplyr::filter(dim <= 10) |>
   dplyr::select(
     dim,
     `% bruto` = pct_bruto,
