@@ -719,6 +719,24 @@ ggplot2::ggplot(
 
 De las `r nrow(cos2)` categorías activas, `r sum(cos2$cos2_acum >= 0.5)` alcanzan un coseno cuadrado acumulado de al menos 0,5 sobre las cuatro dimensiones; el promedio es `r fmt(mean(cos2$cos2_acum), 3)`. La categoría mejor representada es `r top_cos2$Categoría[1]` (`r fmt(top_cos2$cos2_acum[1], 3)`). Un valor cercano a 1 indica que la posición de la categoría respecto al origen queda casi toda recogida por esos ejes, de modo que su lectura en los planos factoriales es fiable. Un valor bajo indica lo contrario: la categoría se aleja del centro sobre dimensiones no retenidas y no debe interpretarse a partir de su posición en estos planos. El coseno cuadrado complementa a la contribución: una categoría poco frecuente puede estar bien representada y aun así contribuir poco a la construcción de los ejes. La cuarta dimensión aporta de forma apreciable a la representación de `Color3: Sin tercer color` y, en menor medida, a `Gender: Mixto` y `Quantity_grupo: 1`; por eso conviene mantenerla en la lectura aunque las tres primeras concentren la mayor parte del cos² de las demás categorías.
 
+```{r}
+#| label: guardar-acm
+#| include: false
+
+# Se guarda el ajuste del ACM y la tabla de anuncios recodificada para
+# reutilizarlos en agrupamiento.qmd.
+saveRDS(
+  list(
+    res_mca        = res_mca,
+    datos_acm      = datos_acm,
+    vars_activas   = vars_activas,
+    vars_sup_quali = vars_sup_quali,
+    vars_sup_quanti = vars_sup_quanti
+  ),
+  here::here("data", "acm_resultados.rds")
+)
+```
+
 
 ## 6. Criterio de Benzécri
 
