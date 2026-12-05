@@ -491,7 +491,7 @@ res_mca <- FactoMineR::MCA(
   datos_mca_etiquetada,
   quali.sup  = which(names(datos_mca_etiquetada) %in% vars_sup_quali),
   quanti.sup = which(names(datos_mca_etiquetada) %in% vars_sup_quanti),
-  ncp = 10,
+  ncp = 61,
   graph = FALSE
 )
 ```
