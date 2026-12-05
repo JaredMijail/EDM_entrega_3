@@ -1,0 +1,21 @@
+---
+title: "Agrupamiento"
+subtitle: "Estrategia de agrupamiento para el conjunto de datos PetFinder"
+---
+
+```{r}
+#| label: setup
+#| include: false
+source(here::here("_setup.R"))
+
+# Resultados guardados por acm.qmd (chunk `guardar-acm`).
+acm_resultados <- readRDS(here::here("data", "acm_resultados.rds"))
+
+res_mca         <- acm_resultados$res_mca
+datos_acm       <- acm_resultados$datos_acm
+vars_activas    <- acm_resultados$vars_activas
+vars_sup_quali  <- acm_resultados$vars_sup_quali
+vars_sup_quanti <- acm_resultados$vars_sup_quanti
+
+rm(acm_resultados)
+```
