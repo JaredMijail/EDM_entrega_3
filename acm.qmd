@@ -757,7 +757,13 @@ Los porcentajes corregidos se calculan como $\tau_k = 100\,\lambda_k^{*} / \sum_
 #| label: tabla-benzecri
 #| echo: false
 
+# Se muestran las dimensiones con % corregido > 0 y la primera con % corregido
+# igual a cero; de la siguiente en adelante el % corregido es cero y no se
+# incluyen.
+dim_benz_max <- min(sum(eig$pct_benz > 0) + 1, nrow(eig))
+
 eig |>
+  dplyr::filter(dim <= dim_benz_max) |>
   dplyr::transmute(
     `Dimensión` = dim,
     `λ` = fmt(lambda, 4),
@@ -772,12 +778,15 @@ eig |>
   )
 ```
 
+Se muestran las dimensiones con porcentaje corregido mayor que cero y la primera con porcentaje corregido igual a cero (dimensión `r dim_benz_max`). De la dimensión `r dim_benz_max + 1` en adelante el porcentaje de inercia corregido es cero, por lo que no se incluyen en la tabla ni en el gráfico siguiente.
+
 ```{r}
 #| label: fig-benzecri
 #| echo: false
 #| fig-cap: "Comparación entre el porcentaje bruto y el porcentaje corregido por Benzécri."
 
 d_benz <- eig |>
+  dplyr::filter(dim <= dim_benz_max) |>
   dplyr::select(
     dim,
     `% bruto` = pct_bruto,
