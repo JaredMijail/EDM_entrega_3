@@ -3,6 +3,25 @@
 # Librerías, formato numérico en español y utilidades para el ACM.
 # ============================================================================
 
+# Verificación temprana: si falta un paquete, se muestra una instrucción útil
+# en lugar del error críptico de loadNamespace().
+paquetes_requeridos <- c(
+  "tidyverse", "here", "knitr", "FactoMineR", "factoextra", "ggrepel"
+)
+paquetes_faltantes <- paquetes_requeridos[
+  !vapply(paquetes_requeridos, requireNamespace, logical(1), quietly = TRUE)
+]
+
+if (length(paquetes_faltantes) > 0) {
+  stop(
+    "Faltan paquetes de R: ", paste(paquetes_faltantes, collapse = ", "), ".\n",
+    "Instálalos desde la consola de R o RStudio (no desde cmd.exe):\n",
+    "  install.packages(c(",
+    paste0('"', paquetes_faltantes, '"', collapse = ", "), "))",
+    call. = FALSE
+  )
+}
+
 suppressPackageStartupMessages({
   library(tidyverse)
   library(here)

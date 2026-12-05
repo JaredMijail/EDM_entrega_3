@@ -36,11 +36,11 @@ Con $p$ variables activas y $J$ categorías activas, la inercia total del ACM es
 
 ### 1.3 Reglas de tratamiento
 
-1. **Categorías raras:** toda categoría con frecuencia relativa menor al 1 % se agrupa en `Otras` (nominales) o se fusiona con la categoría adyacente (ordinales).
+1. **Categorías raras:** toda categoría sustantiva con frecuencia relativa menor al 5 % se agrupa en `Otras` (nominales) o se fusiona con la categoría adyacente (ordinales). Si la fusión vuelve constante una variable binaria, la variable se excluye del ACM.
 2. **Faltantes estructurales:** no se eliminan filas. Los anuncios sin foto se codifican como `Sin foto`; los anuncios sin puntaje de sentimiento, como `Sin dato`.
 3. **Cuantitativas:** se discretizan con cortes sustantivos y empíricos, porque el ACM exige variables cualitativas.
 4. **Redundancia:** las variables casi deterministas de otras se dejan como suplementarias para no duplicar el peso de una misma dimensión.
-5. **Verificación:** ninguna categoría activa debe quedar con frecuencia inferior al 1 %.
+5. **Verificación:** ninguna categoría activa sustantiva debe quedar con frecuencia inferior al 5 %; los códigos de faltante estructural se conservan por diseño.
 
 ## 2. Auditoría y preparación de los datos
 
@@ -83,60 +83,62 @@ En total, 883 anuncios (5,9 %) tienen algún faltante. Como el ACM admite catego
 
 ### 2.1 Agrupación de categorías poco frecuentes
 
-La regla del 1 % equivale a unas 150 observaciones. Se aplica a variables nominales de alta cardinalidad:
+La regla del 5 % equivale a unas 750 observaciones. Se aplica a todas las variables activas:
 
-- `Breed1`: 176 categorías; se conservan las 12 más frecuentes y el resto pasa a `Otras razas` (13 categorías).
-- `State`: 14 categorías; se conservan las 6 más frecuentes y el resto pasa a `Otros estados` (7 categorías).
+- `Breed1`: 176 categorías; solo tres razas superan el 5 % y el resto pasa a `Otras razas` (4 categorías).
+- `State`: 14 categorías; se conservan tres estados y el resto pasa a `Otros estados` (4 categorías).
+- `Color1`: Amarillo, Gris y Blanco no alcanzan el 5 %; se agrupan en `Otros colores` (5 categorías).
+- `Color2`: Dorado (4,74 %) se fusiona con Amarillo (5,80 %) en `Amarillo o dorado` (6 categorías).
+- `Color3`: Dorado, Amarillo, Crema y Gris se agrupan en `Otros colores` (3 categorías).
 - `MaturitySize`: `XLarge` tiene 33 casos (0,22 %); se fusiona con `Large`.
-- `Health`: `SeriousInjury` tiene 34 casos (0,23 %); se fusiona con `MinorInjury`.
+- `Age`: `>60` (2,61 %) se fusiona con `25–60` en `>25`.
+- `Quantity`: `5+` (4,996 %) se fusiona con `3–4` en `3+`.
+- `Fee`: `51–150` y `>150` se fusionan en `>50`.
+- `sentiment_score`: `Negativo` (4,78 %) se fusiona con `Neutro` en `Negativo o neutro`.
+- `Health` y `VideoAmt` se excluyen porque su categoría minoritaria (Lesión 3,43 %; Con video 3,83 %) no alcanza el 5 % y, al fusionarla, la variable quedaría constante. `total_faces` se excluye porque agrupar `Con rostros` con `Sin rostros` la reduce a la presencia de foto y duplica `PhotoAmt`.
 
-`Color3` no requiere agrupación: sus seis categorías observadas superan el 1 % (la menor es 1,17 %). Las variables ordinales no se agrupan con `Otras`; sus categorías raras se fusionan con la categoría adyacente para no romper el orden.
+Las variables ordinales no se agrupan con `Otras`; sus categorías raras se fusionan con la categoría adyacente para no romper el orden. Los códigos `Sin foto` y `Sin dato` se conservan porque describen faltantes estructurales, no categorías raras.
 
 ## 3. Variables activas
 
-Se usan **25 variables activas**. La tabla siguiente resume la transformación aplicada.
+Se usan **22 variables activas**. La tabla siguiente resume la transformación aplicada.
 
 | Variable original | Variable activa y categorías |
 |---|---|
 | `Type` | Especie: Perro / Gato |
 | `Name` | Nombre: Con nombre / Sin nombre |
-| `Breed1` | Raza principal: 12 códigos más frecuentes + `Otras razas` |
+| `Breed1` | Raza principal: 3 códigos más frecuentes + `Otras razas` |
 | `Breed2` | Segunda raza: Sin segunda raza / Con segunda raza |
 | `Gender` | Macho / Hembra / Mixto |
-| `Color1` | Color principal: Negro, Marrón, Dorado, Amarillo, Crema, Gris, Blanco |
-| `Color2` | Segundo color: Sin segundo color + colores observados |
-| `Color3` | Tercer color: Sin tercer color + colores observados |
+| `Color1` | Color principal: Negro, Marrón, Dorado, Crema, `Otros colores` |
+| `Color2` | Segundo color: Sin segundo color, Blanco, Marrón, Crema, Gris, `Amarillo o dorado` |
+| `Color3` | Tercer color: Sin tercer color, Blanco, `Otros colores` |
 | `MaturitySize` | Pequeño / Mediano / Grande o extra grande |
 | `FurLength` | Corto / Mediano / Largo |
 | `Vaccinated` | Sí / No / No está seguro |
 | `Dewormed` | Sí / No / No está seguro |
 | `Sterilized` | Sí / No / No está seguro |
-| `Health` | Sano / Lesión |
-| `State` | 6 estados principales + `Otros estados` |
+| `State` | 3 estados principales + `Otros estados` |
 | `RescuerID` | Volumen del rescatista: 1, 2–5, 6–20, 21–50, >50 anuncios |
-| `Age` | 0–2, 3–6, 7–12, 13–24, 25–60, >60 meses |
-| `Quantity` | 1, 2, 3–4, 5+ |
-| `Fee` | Gratis, 1–50, 51–150, >150 MYR |
+| `Age` | 0–2, 3–6, 7–12, 13–24, >25 meses |
+| `Quantity` | 1, 2, 3+ |
+| `Fee` | Gratis, 1–50, >50 MYR |
 | `PhotoAmt` | 0, 1, 2, 3, 4–5, 6+ |
-| `VideoAmt` | Sin video / Con video |
-| `sentiment_score` | Negativo, Neutro, Bajo (0,1–0,3), Medio (0,4–0,6), Alto (0,7–1), Sin dato |
+| `sentiment_score` | Negativo o neutro, Bajo (0,1–0,3), Medio (0,4–0,6), Alto (0,7–1), Sin dato |
 | `sentiment_magnitude` | Baja (0–0,9), Media (1,0–2,4), Alta (2,5–4,9), Muy alta (≥5), Sin dato |
-| `total_faces` | Sin foto, Sin rostros, Con rostros |
 | `desc_char_len` | ≤49, 50–117, 118–238, 239–431, >431 caracteres |
 
 ### 3.1 Justificación de la discretización de cuantitativas
 
 | Variable | Evidencia empírica | Transformación | Justificación |
 |---|---|---|---|
-| `Age` | Media 10,45; mediana 3; máximo 255; 106 valores distintos | 0–2, 3–6, 7–12, 13–24, 25–60, >60 meses | Sesgo fuerte a la derecha; los cortes representan etapas biológicas y evitan 106 niveles |
-| `Quantity` | 77,1 % en 1; máximo 20; 19 valores | 1, 2, 3–4, 5+ | La masa está en un solo animal; la cola se agrupa |
-| `Fee` | 84,5 % en 0; máximo 3.000 MYR | Gratis, 1–50, 51–150, >150 | Distribución cero-inflada; los cortes son interpretables en ringgit |
+| `Age` | Media 10,45; mediana 3; máximo 255; 106 valores distintos | 0–2, 3–6, 7–12, 13–24, >25 meses | Sesgo fuerte a la derecha; los cortes representan etapas biológicas y evitan 106 niveles |
+| `Quantity` | 77,1 % en 1; máximo 20; 19 valores | 1, 2, 3+ | La masa está en un solo animal; `3–4` y `5+` se agrupan para superar el 5 % |
+| `Fee` | 84,5 % en 0; máximo 3.000 MYR | Gratis, 1–50, >50 | Distribución cero-inflada; los cortes son interpretables en ringgit |
 | `PhotoAmt` | 2,3 % en 0; mediana 3; máximo 30 | 0, 1, 2, 3, 4–5, 6+ | Cola derecha y cero estructural (anuncio sin foto) |
-| `VideoAmt` | 96,2 % en 0; RIQ = 0; máximo 8 | Sin video / Con video | La única señal con masa es la presencia o ausencia |
-| `sentiment_score` | Rango [−1, 1]; 20 valores; 3,7 % sin dato | Negativo, Neutro, Bajo, Medio, Alto, Sin dato | Polaridad interpretable; conserva el faltante estructural |
+| `sentiment_score` | Rango [−1, 1]; 20 valores; 3,7 % sin dato | Negativo o neutro, Bajo, Medio, Alto, Sin dato | Polaridad interpretable; conserva el faltante estructural |
 | `sentiment_magnitude` | Mediana 1,6; Q3 2,8; máximo 32 | Baja, Media, Alta, Muy alta, Sin dato | Intensidad emocional con cola derecha |
 | `total_labels` | 1–299; 255 valores; 2,3 % sin foto | 1–9, 10–19, 20–29, 30–49, 50+, Sin foto | Etiquetas visuales por anuncio; cola y faltante estructural |
-| `total_faces` | 94,2 % en 0; máximo 6; 2,3 % sin foto | Sin foto, Sin rostros, Con rostros | Variable casi binaria; el corte 0/≥1 es el único estable |
 | `desc_char_len` | 1–6.664; mediana 238 | ≤49, 50–117, 118–238, 239–431, >431 | Longitud del relato con cola derecha; cinco grupos balanceados |
 | `total_colors` | 10–300; prácticamente $10 \times \text{PhotoAmt}$ | Suplementaria, 5 grupos + Sin foto | Es casi determinista del número de fotos; si fuera activa duplicaría ese peso |
 | `desc_word_count` | 1–1.257; correlación 0,995 con `desc_char_len` | Suplementaria cuantitativa | Mide lo mismo que la longitud en caracteres; se proyecta para no duplicar |
@@ -159,6 +161,7 @@ Las suplementarias se proyectan después del ajuste. Su posición se lee sobre l
 - `PetID`: identificador único; no tiene contenido semántico.
 - `Description`: texto libre con 14.032 valores distintos; su información queda representada por `desc_char_len`, `desc_word_count` y las variables de sentimiento.
 - `Name`, `RescuerID`, `Breed1` y `State` originales: se sustituyen por `Nombre`, `Rescuer_volumen`, `Breed1` agrupada y `State` agrupado. No se usan como categorías brutas porque tienen 9.061, 5.595, 176 y 14 niveles, respectivamente.
+- `Health`, `VideoAmt` y `total_faces`: se excluyen porque su categoría minoritaria no alcanza el 5 % y la fusión las volvería constantes o redundantes con `PhotoAmt`.
 
 ## 4. Recodificación y verificación
 
@@ -191,7 +194,7 @@ datos_acm <- datos |>
     # --- Cualitativas originales ---
     Type = factor(Type, levels = c("Dog", "Cat"), labels = c("Perro", "Gato")),
     Breed1 = factor(paste0("Raza ", as.character(Breed1))) |>
-      agrupar_raras(prop_min = 0.01, etiqueta = "Otras razas"),
+      agrupar_raras(prop_min = 0.05, etiqueta = "Otras razas"),
     Breed2 = factor(
       dplyr::if_else(Breed2 == 0, "Sin segunda raza", "Con segunda raza"),
       levels = c("Sin segunda raza", "Con segunda raza")
@@ -201,23 +204,31 @@ datos_acm <- datos |>
       labels = c("Macho", "Hembra", "Mixto")
     ),
     Color1 = factor(
-      etiquetas_color[as.character(Color1)],
-      levels = unname(etiquetas_color)
+      dplyr::case_when(
+        etiquetas_color[as.character(Color1)] %in%
+          c("Amarillo", "Gris", "Blanco") ~ "Otros colores",
+        TRUE ~ etiquetas_color[as.character(Color1)]
+      ),
+      levels = c("Negro", "Marrón", "Dorado", "Crema", "Otros colores")
     ),
     Color2 = factor(
-      dplyr::if_else(
-        Color2 == 0, "Sin segundo color",
-        etiquetas_color[as.character(Color2)]
+      dplyr::case_when(
+        Color2 == 0 ~ "Sin segundo color",
+        etiquetas_color[as.character(Color2)] %in%
+          c("Amarillo", "Dorado") ~ "Amarillo o dorado",
+        TRUE ~ etiquetas_color[as.character(Color2)]
       ),
-      levels = c("Sin segundo color", unname(etiquetas_color))
+      levels = c("Sin segundo color", "Blanco", "Marrón", "Crema",
+                 "Gris", "Amarillo o dorado")
     ) |> droplevels(),
     Color3 = factor(
-      dplyr::if_else(
-        Color3 == 0, "Sin tercer color",
-        etiquetas_color[as.character(Color3)]
+      dplyr::case_when(
+        Color3 == 0 ~ "Sin tercer color",
+        etiquetas_color[as.character(Color3)] == "Blanco" ~ "Blanco",
+        TRUE ~ "Otros colores"
       ),
-      levels = c("Sin tercer color", unname(etiquetas_color))
-    ) |> droplevels(),
+      levels = c("Sin tercer color", "Blanco", "Otros colores")
+    ),
     MaturitySize = factor(
       dplyr::case_when(
         MaturitySize %in% c("Large", "XLarge") ~ "Grande o extra grande",
@@ -243,36 +254,30 @@ datos_acm <- datos |>
       Sterilized, levels = c("Yes", "No", "NotSure"),
       labels = c("Sí", "No", "No está seguro")
     ),
-    Health = factor(
-      dplyr::if_else(Health == "Healthy", "Sano", "Lesión"),
-      levels = c("Sano", "Lesión")
-    ),
     State = factor(paste0("Estado ", as.character(State))) |>
-      agrupar_raras(prop_min = 0.01, etiqueta = "Otros estados"),
+      agrupar_raras(prop_min = 0.05, etiqueta = "Otros estados"),
 
     # --- Cuantitativas discretizadas ---
     Age_grupo = cut(
-      Age, breaks = c(-Inf, 2, 6, 12, 24, 60, Inf),
-      labels = c("0–2", "3–6", "7–12", "13–24", "25–60", ">60"),
+      Age, breaks = c(-Inf, 2, 6, 12, 24, Inf),
+      labels = c("0–2", "3–6", "7–12", "13–24", ">25"),
       right = TRUE, include.lowest = TRUE
     ),
     Quantity_grupo = factor(
       dplyr::case_when(
         Quantity == 1 ~ "1",
         Quantity == 2 ~ "2",
-        Quantity <= 4 ~ "3–4",
-        TRUE ~ "5+"
+        TRUE ~ "3+"
       ),
-      levels = c("1", "2", "3–4", "5+")
+      levels = c("1", "2", "3+")
     ),
     Fee_grupo = factor(
       dplyr::case_when(
         Fee == 0 ~ "Gratis",
         Fee <= 50 ~ "1–50",
-        Fee <= 150 ~ "51–150",
-        TRUE ~ ">150"
+        TRUE ~ ">50"
       ),
-      levels = c("Gratis", "1–50", "51–150", ">150")
+      levels = c("Gratis", "1–50", ">50")
     ),
     PhotoAmt_grupo = factor(
       dplyr::case_when(
@@ -285,20 +290,15 @@ datos_acm <- datos |>
       ),
       levels = c("0", "1", "2", "3", "4–5", "6+")
     ),
-    VideoAmt_bin = factor(
-      dplyr::if_else(VideoAmt == 0, "Sin video", "Con video"),
-      levels = c("Sin video", "Con video")
-    ),
     sentiment_score_grupo = factor(
       dplyr::case_when(
         is.na(sentiment_score) ~ "Sin dato",
-        sentiment_score < 0 ~ "Negativo",
-        sentiment_score < 0.05 ~ "Neutro",
+        sentiment_score < 0.05 ~ "Negativo o neutro",
         sentiment_score <= 0.3 ~ "Bajo (0,1–0,3)",
         sentiment_score <= 0.6 ~ "Medio (0,4–0,6)",
         TRUE ~ "Alto (0,7–1)"
       ),
-      levels = c("Negativo", "Neutro", "Bajo (0,1–0,3)",
+      levels = c("Negativo o neutro", "Bajo (0,1–0,3)",
                  "Medio (0,4–0,6)", "Alto (0,7–1)", "Sin dato")
     ),
     sentiment_magnitude_grupo = factor(
@@ -311,14 +311,6 @@ datos_acm <- datos |>
       ),
       levels = c("Baja (0–0,9)", "Media (1,0–2,4)",
                  "Alta (2,5–4,9)", "Muy alta (≥5)", "Sin dato")
-    ),
-    total_faces_bin = factor(
-      dplyr::case_when(
-        is.na(total_faces) ~ "Sin foto",
-        total_faces == 0 ~ "Sin rostros",
-        TRUE ~ "Con rostros"
-      ),
-      levels = c("Sin foto", "Sin rostros", "Con rostros")
     ),
     desc_char_len_grupo = cut(
       desc_char_len, breaks = c(-Inf, 49, 117, 238, 431, Inf),
@@ -379,12 +371,12 @@ vars_activas <- c(
   "Type", "Nombre", "Breed1", "Breed2", "Gender",
   "Color1", "Color2", "Color3",
   "MaturitySize", "FurLength",
-  "Vaccinated", "Dewormed", "Sterilized", "Health",
+  "Vaccinated", "Dewormed", "Sterilized",
   "State", "Rescuer_volumen",
   "Age_grupo", "Quantity_grupo", "Fee_grupo",
-  "PhotoAmt_grupo", "VideoAmt_bin",
+  "PhotoAmt_grupo",
   "sentiment_score_grupo", "sentiment_magnitude_grupo",
-  "total_faces_bin", "desc_char_len_grupo"
+  "desc_char_len_grupo"
 )
 
 vars_sup_quali  <- c("AdoptionSpeed", "total_labels_g", "total_colors_g")
@@ -406,7 +398,7 @@ stopifnot(
 #| label: verificacion-frecuencias
 #| echo: false
 
-freq_act <- datos_acm |>
+freq_cat <- datos_acm |>
   dplyr::select(dplyr::all_of(vars_activas)) |>
   tidyr::pivot_longer(
     everything(), names_to = "Variable", values_to = "Categoría"
@@ -414,6 +406,17 @@ freq_act <- datos_acm |>
   dplyr::count(Variable, Categoría) |>
   dplyr::group_by(Variable) |>
   dplyr::mutate(`%` = 100 * n / sum(n)) |>
+  dplyr::ungroup()
+
+# Los códigos de faltante estructural no son categorías raras: se conservan.
+estructural <- (freq_cat$Variable == "PhotoAmt_grupo" &
+                  freq_cat$Categoría == "0") |
+  freq_cat$Categoría == "Sin dato"
+
+stopifnot(all(freq_cat$`%`[!estructural] >= 5))
+
+freq_act <- freq_cat |>
+  dplyr::group_by(Variable) |>
   dplyr::summarise(
     Categorías = dplyr::n(),
     `Frecuencia mínima` = min(n),
@@ -423,8 +426,6 @@ freq_act <- datos_acm |>
     .groups = "drop"
   ) |>
   dplyr::mutate(dplyr::across(c(`% mínimo`, `% máximo`), ~ round(.x, 2)))
-
-stopifnot(all(freq_act$`% mínimo` >= 1))
 
 freq_act |>
   dplyr::mutate(
@@ -441,7 +442,7 @@ freq_act |>
   )
 ```
 
-Todas las categorías activas superan el 1 % de los anuncios. La verificación también confirma que no hay valores perdidos en la matriz activa y que los 14.993 identificadores son únicos.
+Todas las categorías activas sustantivas superan el 5 % de los anuncios; solo se conservan por diseño los códigos de faltante estructural (`0` para los anuncios sin foto y `Sin dato` para los que no tienen puntaje de sentimiento). La verificación también confirma que no hay valores perdidos en la matriz activa y que los 14.993 identificadores son únicos.
 
 ```{r}
 #| label: dimensiones
@@ -542,7 +543,7 @@ factoextra::fviz_eig(
   tema_u()
 ```
 
-La primera dimensión concentra la mayor inercia, pero el porcentaje bruto debe leerse con cautela: en un ACM con 25 variables activas, cada variable aporta $1/25 = 4\,\%$ de la inercia total. Por eso un valor propio de 0,10 no es “10 % de la información” en el sentido usual de un PCA. En esta aplicación, el primer eje explica `r pct(eig$pct_bruto[1], 1)` de la inercia bruta y `r pct(eig$pct_benz[1], 1)` de la inercia corregida.
+La primera dimensión concentra la mayor inercia, pero el porcentaje bruto debe leerse con cautela: en un ACM con 22 variables activas, cada variable aporta $1/22 = 4{,}5\,\%$ de la inercia total. Por eso un valor propio de 0,10 no es “10 % de la información” en el sentido usual de un PCA. En esta aplicación, el primer eje explica `r pct(eig$pct_bruto[1], 1)` de la inercia bruta y `r pct(eig$pct_benz[1], 1)` de la inercia corregida.
 
 ### 5.2 Contribuciones de las categorías
 
@@ -616,7 +617,7 @@ factoextra::fviz_mca_var(
 
 El primer eje está dominado por `r top_txt(1)`. El segundo, por `r top_txt(2)`. El tercero, por `r top_txt(3)`. Estas categorías son las que más alejan los perfiles del centro; su contribución se interpreta junto con el signo de la coordenada, no de forma aislada.
 
-En términos sustantivos, el eje 1 combina género mixto, estado de desparasitación y vacunación, esterilización, especie y cantidad de animales en el anuncio. El eje 2 contrasta la raza 307 y la especie con la ausencia de sentimiento, las edades tempranas y los rescatistas de mayor volumen. El eje 3 está dominado por las respuestas `No está seguro` de vacunación, desparasitación y esterilización, y por los anuncios sin foto. Son lecturas descriptivas de la posición relativa de las categorías, no relaciones causales.
+En términos sustantivos, el eje 1 combina género mixto, cantidad de animales (`3+`), desparasitación, vacunación, esterilización y especie. El eje 2 contrasta la raza 307 y la especie con la ausencia de sentimiento, las edades tempranas y los rescatistas de mayor volumen. El eje 3 está dominado por las respuestas `No está seguro` de vacunación, desparasitación y esterilización; en menor medida, por la ausencia de datos de sentimiento y los anuncios con seis o más fotos. Son lecturas descriptivas de la posición relativa de las categorías, no relaciones causales.
 
 ```{r}
 #| label: fig-individuos
@@ -649,7 +650,7 @@ $$
 
 Los porcentajes corregidos se calculan como
 $\tau_k = 100\,\lambda_k^{*} / \sum_j \lambda_j^{*}$.
-Con $p = 25$, el umbral es $1/p = 0{,}040$. La inercia total es `r fmt((J - p) / p, 3)` y los ejes con $\lambda_k > 1/p$ son `r sum(eig$lambda > 1 / p)`.
+Con $p = 22$, el umbral es $1/p = 0{,}045$. La inercia total es `r fmt((J - p) / p, 3)` y los ejes con $\lambda_k > 1/p$ son `r sum(eig$lambda > 1 / p)`.
 
 ```{r}
 #| label: tabla-benzecri
@@ -740,16 +741,9 @@ La velocidad de adopción se proyecta sin participar en el ajuste. Si sus catego
 
 ## 8. Conclusiones
 
-- Se construyó un ACM con **25 variables activas** y **4 suplementarias**, conservando los 14.993 anuncios.
-- Las 31 variables originales quedan representadas: 25 activas, 4 suplementarias y las restantes se reemplazan por derivadas interpretables (`Nombre`, `Rescuer_volumen`, `Breed1` y `State` agrupados) o se excluyen por ser identificadores o texto libre (`PetID`, `Description`).
-- La agrupación de categorías raras y la discretización de cuantitativas evitó categorías con menos del 1 % y redujo escalas de hasta 255 valores a grupos interpretables.
-- El criterio de Benzécri corrige la dilución de la inercia y permite decidir el número de ejes con una escala más honesta que el porcentaje bruto.
+- Se construyó un ACM con **22 variables activas** y **4 suplementarias**, conservando los 14.993 anuncios.
+- Las 31 variables originales quedan representadas: 22 activas, 4 suplementarias y 5 excluidas (`PetID`, `Description`, `Health`, `VideoAmt` y `total_faces`); las demás se reemplazan por derivadas interpretables (`Nombre`, `Rescuer_volumen`, `Breed1` y `State` agrupados).
+- La agrupación de categorías raras y la discretización de cuantitativas evitó categorías sustantivas con menos del 5 % y redujo escalas de hasta 255 valores a grupos interpretables.
+- El umbral del 5 % obligó a agrupar razas, estados, colores, edad, cantidad, tarifa y sentimiento; `Health`, `VideoAmt` y `total_faces` se excluyeron porque su categoría minoritaria no alcanzaba el 5 %.
+- El criterio de Benzécri corrige la dilución de la inercia y permite decidir el número de ejes con una escala más honesta que el porcentaje bruto; el 80 % corregido se alcanza con cuatro dimensiones.
 - `AdoptionSpeed` se mantuvo fuera de la construcción de los ejes para no circular; su proyección sirve como contraste descriptivo.
-
-## Referencias
-
-Benzécri, J.-P. (1973). *L'analyse des données. Tome II: L'analyse des correspondances*. Dunod.
-
-Greenacre, M. (2017). *Correspondence Analysis in Practice* (3.ª ed.). CRC Press.
-
-Husson, F., Lê, S. y Pagès, J. (2017). *Exploratory Multivariate Analysis by Example Using R* (2.ª ed.). CRC Press.
