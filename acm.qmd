@@ -715,6 +715,7 @@ ggplot2::ggplot(
 De las `r nrow(cos2)` categorías activas, `r sum(cos2$cos2_acum >= 0.5)` alcanzan un coseno cuadrado acumulado de al menos 0,5 sobre las cuatro dimensiones; el promedio es `r fmt(mean(cos2$cos2_acum), 3)`. La categoría mejor representada es `r top_cos2$Categoría[1]` (`r fmt(top_cos2$cos2_acum[1], 3)`). Un valor cercano a 1 indica que la posición de la categoría respecto al origen queda casi toda recogida por esos ejes, de modo que su lectura en los planos factoriales es fiable. Un valor bajo indica lo contrario: la categoría se aleja del centro sobre dimensiones no retenidas y no debe interpretarse a partir de su posición en estos planos. El coseno cuadrado complementa a la contribución: una categoría poco frecuente puede estar bien representada y aun así contribuir poco a la construcción de los ejes.
 
 
+
 ## 6. Criterio de Benzécri
 
 El porcentaje bruto de inercia de un ACM está diluido por el número de variables activas. Benzécri propone corregir los valores propios para quedarse solo con la inercia que supera el nivel medio $1/p$:
