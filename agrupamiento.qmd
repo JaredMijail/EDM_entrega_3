@@ -34,3 +34,42 @@ n_ejes <- 14
 
 coord <- res_mca$ind$coord[, seq_len(n_ejes)]
 ```
+
+## 3. Agrupamiento jerárquico con el método de Ward
+
+El índice de agregación de Ward entre dos grupos $A$ y $B$, con pesos $p_A$ y $p_B$ y centros de gravedad $g_A$ y $g_B$, es
+
+$$
+\frac{p_A\, p_B}{p_A + p_B}\, d^2(g_A, g_B),
+$$
+
+y mide la pérdida de inercia interclase que ocasiona fusionarlos. Entre dos anuncios, cada uno con peso $1/n$, se reduce a $d^2(i, i')/(2n)$. Aquí $d$ es la distancia euclídea entre las coordenadas de los anuncios en los 14 ejes seleccionados.
+
+```{r}
+#| label: distancias-ward
+#| echo: true
+#| code-fold: true
+
+n <- nrow(coord)
+W_anuncios <- (dist(coord)^2) / (2 * n)
+```
+
+El árbol se construye con la función `ward.cluster()` de `FactoClass`, aplicada a las distancias euclídeas entre los anuncios. La altura de cada fusión es el índice de agregación de Ward.
+
+```{r}
+#| label: fig-arbol
+#| echo: true
+#| code-fold: true
+#| fig-cap: "Árbol jerárquico de Ward sobre los anuncios, en los 14 primeros ejes factoriales."
+
+hcl_anuncios <- FactoClass::ward.cluster(dista = dist(coord), h.clust = 1)
+
+plot(
+  hcl_anuncios, las = 1, col = "darkblue",
+  main = "", sub = "", xlab = "", labels = FALSE
+)
+abline(
+  h = pretty(c(0, max(hcl_anuncios$height)), n = 10),
+  col = "gray90", lty = 3
+)
+```
