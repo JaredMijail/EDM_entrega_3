@@ -64,12 +64,73 @@ El árbol se construye con la función `ward.cluster()` de `FactoClass`, aplicad
 
 hcl_anuncios <- FactoClass::ward.cluster(dista = dist(coord), h.clust = 1)
 
-plot(
-  hcl_anuncios, las = 1, col = "darkblue",
-  main = "", sub = "", xlab = "", labels = FALSE
+# Segmentos del dendrograma a partir de la matriz de fusiones (merge), las
+# alturas (height) y el orden de las hojas (order) del objeto hclust. Cada
+# nodo se ubica en el punto medio de sus dos hijos, como en plot.hclust().
+n_hojas  <- length(hcl_anuncios$order)
+pos_hoja <- integer(n_hojas)
+pos_hoja[hcl_anuncios$order] <- seq_len(n_hojas)
+
+n_fus  <- nrow(hcl_anuncios$merge)
+x_nodo <- numeric(n_fus)
+x_a <- x_b <- h_a <- h_b <- numeric(n_fus)
+
+for (i in seq_len(n_fus)) {
+  a <- hcl_anuncios$merge[i, 1]
+  b <- hcl_anuncios$merge[i, 2]
+  x_a[i] <- if (a < 0) pos_hoja[-a] else x_nodo[a]
+  x_b[i] <- if (b < 0) pos_hoja[-b] else x_nodo[b]
+  h_a[i] <- if (a < 0) 0 else hcl_anuncios$height[a]
+  h_b[i] <- if (b < 0) 0 else hcl_anuncios$height[b]
+  x_nodo[i] <- (x_a[i] + x_b[i]) / 2
+}
+
+d_arbol <- data.frame(
+  x    = c(x_a, x_a, x_b),
+  xend = c(x_b, x_a, x_b),
+  y    = c(hcl_anuncios$height, h_a, h_b),
+  yend = rep(hcl_anuncios$height, 3)
 )
-abline(
-  h = pretty(c(0, max(hcl_anuncios$height)), n = 10),
-  col = "gray90", lty = 3
+
+ggplot2::ggplot(
+  d_arbol,
+  ggplot2::aes(x = x, y = y, xend = xend, yend = yend)
+) +
+  ggplot2::geom_segment(colour = "darkblue", linewidth = 0.25) +
+  ggplot2::labs(x = NULL, y = "Índice de agregación") +
+  tema_u() +
+  ggplot2::theme(
+    axis.text.x = ggplot2::element_blank(),
+    panel.grid.major.x = ggplot2::element_blank()
+  )
+```
+
+## 4. Decisión del número de grupos
+
+El diagrama de barras muestra los índices de agregación de las últimas 30 fusiones del árbol, de la más costosa a la menos costosa. La barra rotulada con $k$ es el índice de la fusión que reduce la partición de $k$ a $k-1$ grupos, es decir, la pérdida de inercia interclase que esa fusión ocasiona. Un índice alto seguido, a su derecha, por uno mucho menor indica que conservar $k$ grupos evita una pérdida grande de inercia, por lo que sugiere un corte natural en $k$ grupos.
+
+```{r}
+#| label: fig-indices
+#| echo: true
+#| code-fold: true
+#| fig-cap: "Índices de agregación de las últimas 30 fusiones del árbol de Ward."
+
+m_indices <- 30
+
+d_indices <- data.frame(
+  grupos = 2:(m_indices + 1),
+  indice = sort(hcl_anuncios$height, decreasing = TRUE)[seq_len(m_indices)]
 )
+
+ggplot2::ggplot(
+  d_indices,
+  ggplot2::aes(x = factor(grupos), y = indice)
+) +
+  ggplot2::geom_col(fill = "darkblue", width = 0.7) +
+  ggplot2::labs(
+    title = "Índices de agregación de Ward",
+    subtitle = paste0("Últimas ", m_indices, " fusiones del árbol"),
+    x = "Número de grupos de la partición", y = "Índice de agregación"
+  ) +
+  tema_u()
 ```
