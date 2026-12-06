@@ -16,6 +16,21 @@ datos_acm       <- acm_resultados$datos_acm
 vars_activas    <- acm_resultados$vars_activas
 vars_sup_quali  <- acm_resultados$vars_sup_quali
 vars_sup_quanti <- acm_resultados$vars_sup_quanti
+eig             <- acm_resultados$eig
 
 rm(acm_resultados)
+```
+
+## 2. Selección del número de ejes factoriales
+
+El agrupamiento se realiza sobre las coordenadas de los anuncios en los primeros 14 ejes factoriales, número elegido con el criterio de Benzécri aplicado en la sección 6 de `acm.qmd`. Los ejes restantes se descartan para que las distancias entre anuncios reflejen la estructura de las asociaciones y no el ruido de los ejes de menor inercia.
+
+```{r}
+#| label: ejes
+#| echo: true
+#| code-fold: true
+
+n_ejes <- 14
+
+coord <- res_mca$ind$coord[, seq_len(n_ejes)]
 ```
