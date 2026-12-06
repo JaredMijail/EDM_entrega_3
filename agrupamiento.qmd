@@ -57,10 +57,9 @@ W_anuncios <- (dist(coord)^2) / (2 * n)
 El árbol se construye con la función `ward.cluster()` de `FactoClass`, aplicada a las distancias euclídeas entre los anuncios. La altura de cada fusión es el índice de agregación de Ward.
 
 ```{r}
-#| label: fig-arbol
+#| label: arbol
 #| echo: true
 #| code-fold: true
-#| fig-cap: "Árbol jerárquico de Ward sobre los anuncios, en los 14 primeros ejes factoriales."
 
 hcl_anuncios <- FactoClass::ward.cluster(dista = dist(coord), h.clust = 1)
 
@@ -92,7 +91,7 @@ d_arbol <- data.frame(
   yend = rep(hcl_anuncios$height, 3)
 )
 
-ggplot2::ggplot(
+p_arbol <- ggplot2::ggplot(
   d_arbol,
   ggplot2::aes(x = x, y = y, xend = xend, yend = yend)
 ) +
@@ -110,10 +109,9 @@ ggplot2::ggplot(
 El diagrama de barras muestra los índices de agregación de las últimas 30 fusiones del árbol, de la más costosa a la menos costosa. La barra rotulada con $k$ es el índice de la fusión que reduce la partición de $k$ a $k-1$ grupos, es decir, la pérdida de inercia interclase que esa fusión ocasiona. Un índice alto seguido, a su derecha, por uno mucho menor indica que conservar $k$ grupos evita una pérdida grande de inercia, por lo que sugiere un corte natural en $k$ grupos.
 
 ```{r}
-#| label: fig-indices
+#| label: indices
 #| echo: true
 #| code-fold: true
-#| fig-cap: "Índices de agregación de las últimas 30 fusiones del árbol de Ward."
 
 m_indices <- 30
 
@@ -122,15 +120,137 @@ d_indices <- data.frame(
   indice = sort(hcl_anuncios$height, decreasing = TRUE)[seq_len(m_indices)]
 )
 
-ggplot2::ggplot(
+p_indices <- ggplot2::ggplot(
   d_indices,
   ggplot2::aes(x = factor(grupos), y = indice)
 ) +
   ggplot2::geom_col(fill = "darkblue", width = 0.7) +
   ggplot2::labs(
-    title = "Índices de agregación de Ward",
-    subtitle = paste0("Últimas ", m_indices, " fusiones del árbol"),
     x = "Número de grupos de la partición", y = "Índice de agregación"
   ) +
   tema_u()
 ```
+
+```{r}
+#| label: corte
+#| echo: true
+#| code-fold: true
+
+# Índice de agregación al que se corta el árbol y número de grupos resultante:
+# hay un grupo más que fusiones por encima del corte.
+corte <- 0.025
+n_grupos_corte <- sum(hcl_anuncios$height > corte) + 1
+
+linea_corte <- ggplot2::geom_hline(
+  yintercept = corte, linetype = "dashed",
+  colour = "#dc2626", linewidth = 0.6
+)
+```
+
+```{r}
+#| label: fig-corte
+#| echo: false
+#| layout-ncol: 2
+#| fig-cap: "Corte del árbol de Ward en el índice de agregación 0,025 (línea roja)."
+#| fig-subcap:
+#|   - "Árbol jerárquico sobre los anuncios, en los 14 primeros ejes factoriales."
+#|   - "Índices de agregación de las últimas 30 fusiones."
+
+p_arbol + linea_corte
+p_indices + linea_corte
+```
+
+Con el corte en `r fmt(corte, 3)` quedan `r n_grupos_corte` grupos. Se seleccionó este punto de corte porque allí se observa el último salto grande en el diagrama de índices de agregación.
+
+Se corta el árbol en ese índice y se guarda la partición de los anuncios que resulta.
+
+```{r}
+#| label: cortar
+#| echo: true
+#| code-fold: true
+
+grupos_ward <- cutree(hcl_anuncios, h = corte)
+```
+
+## 5. Consolidación con K-means
+
+Las fusiones del método de Ward son irreversibles, de modo que la partición obtenida al cortar el árbol no minimiza necesariamente la inercia intraclase. Para mejorarla se consolida con K-means, tomando como centros iniciales los centros de gravedad de los grupos del corte. Todos los anuncios tienen el mismo peso $1/n$, y se usa el algoritmo de Hartigan y Wong, que es el que `kmeans()` emplea por defecto.
+
+```{r}
+#| label: kmeans-consolidacion
+#| echo: true
+#| code-fold: true
+
+# Centros de gravedad de los grupos del corte (pesos uniformes 1/n).
+centros_ward <- rowsum(coord, grupos_ward) / as.vector(table(grupos_ward))
+
+# K-means de consolidación; la etiqueta k de la nueva partición corresponde al
+# grupo k del corte, porque los centros iniciales conservan ese orden.
+km <- kmeans(coord, centers = centros_ward, iter.max = 50)
+grupos_kmeans <- km$cluster
+```
+
+El resumen de los grupos replica la tabla `clus.summ` de `FactoClass` a partir del objeto de `kmeans()`. Para cada grupo de la partición consolidada calcula el tamaño, la inercia intragrupo, el peso y la distancia cuadrática de su centro de gravedad al centro global, con pesos uniformes $1/n$.
+
+```{r}
+#| label: resumen-grupos
+#| echo: true
+#| code-fold: true
+
+generar_clus_summ <- function(datos, modelo_km) {
+  datos <- as.matrix(datos)
+  n <- nrow(datos)
+  k <- length(modelo_km$size)
+
+  # Centro de gravedad global (origen de los datos)
+  centro_global <- colMeans(datos)
+
+  # Cálculos por clúster (con peso uniforme 1/n, estándar en FactoClass)
+  size <- modelo_km$size
+  weight <- size / n
+  inertia <- modelo_km$withinss / n
+
+  # Distancia al cuadrado de cada centroide al centro global
+  dist_2 <- apply(modelo_km$centers, 1, function(c) sum((c - centro_global)^2))
+
+  # Armar tabla de clústeres
+  tabla <- data.frame(
+    Size = size,
+    Inertia = inertia,
+    Weight = weight,
+    Dist_2 = dist_2,
+    row.names = paste0("Clus.", 1:k)
+  )
+
+  # Calcular inercia total de la nube para la fila TOTAL
+  inercia_total <- sum(sweep(datos, 2, centro_global, "-")^2) / n
+
+  fila_total <- data.frame(
+    Size = sum(size),
+    Inertia = inercia_total,
+    Weight = sum(weight),
+    Dist_2 = NA,
+    row.names = "TOTAL"
+  )
+
+  # Unir y redondear
+  resultado <- rbind(tabla, fila_total)
+  return(round(resultado, 4))
+}
+
+clus_summ_km <- generar_clus_summ(coord, km)
+
+tibble::tibble(
+  Grupo = rownames(clus_summ_km),
+  Tamaño = ent(clus_summ_km$Size),
+  Inercia = fmt(clus_summ_km$Inertia, 4),
+  Peso = fmt(clus_summ_km$Weight, 4),
+  `Distancia² al centro global` = fmt(clus_summ_km$Dist_2, 4)
+) |>
+  knitr::kable(
+    align = c("l", "r", "r", "r", "r"),
+    caption = "Resumen de los grupos de la partición consolidada con K-means"
+  )
+```
+
+La inercia de un grupo es la suma de las distancias cuadráticas de sus anuncios a su centro de gravedad, ponderadas por $1/n$. En la fila `TOTAL`, el tamaño y el peso son las sumas de los grupos, mientras que la inercia es la inercia total de la nube de anuncios, es decir, la suma de la inercia intragrupo y la inercia entre grupos.
