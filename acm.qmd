@@ -491,7 +491,7 @@ res_mca <- FactoMineR::MCA(
   datos_mca_etiquetada,
   quali.sup  = which(names(datos_mca_etiquetada) %in% vars_sup_quali),
   quanti.sup = which(names(datos_mca_etiquetada) %in% vars_sup_quanti),
-  ncp = 61,
+  ncp = 14,
   graph = FALSE
 )
 ```
@@ -723,15 +723,16 @@ De las `r nrow(cos2)` categorías activas, `r sum(cos2$cos2_acum >= 0.5)` alcanz
 #| label: guardar-acm
 #| include: false
 
-# Se guarda el ajuste del ACM y la tabla de anuncios recodificada para
-# reutilizarlos en agrupamiento.qmd.
+# Se guarda el ajuste del ACM, la tabla de anuncios recodificada y los valores
+# propios (brutos y corregidos) para reutilizarlos en agrupamiento.qmd.
 saveRDS(
   list(
     res_mca        = res_mca,
     datos_acm      = datos_acm,
     vars_activas   = vars_activas,
     vars_sup_quali = vars_sup_quali,
-    vars_sup_quanti = vars_sup_quanti
+    vars_sup_quanti = vars_sup_quanti,
+    eig            = eig
   ),
   here::here("data", "acm_resultados.rds")
 )
