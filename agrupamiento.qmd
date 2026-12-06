@@ -253,4 +253,42 @@ tibble::tibble(
   )
 ```
 
+La siguiente tabla compara, grupo por grupo, la partición obtenida al cortar el árbol de Ward (antes) con la partición consolidada con K-means (después): el tamaño de cada grupo y su inercia intragrupo. En la fila `TOTAL`, la inercia es la inercia intraclase de cada partición, es decir, la suma de la inercia de sus grupos.
+
+```{r}
+#| label: cambios-consolidacion
+#| echo: true
+#| code-fold: true
+
+n_anuncios <- nrow(coord)
+
+# Inercia intragrupo de cada grupo de una partición (pesos uniformes 1/n).
+inercia_grupos <- function(grupos) {
+  vapply(sort(unique(grupos)), function(k) {
+    X <- coord[grupos == k, , drop = FALSE]
+    sum(sweep(X, 2, colMeans(X))^2) / n_anuncios
+  }, numeric(1))
+}
+
+cambios <- data.frame(
+  Bef.Size    = as.vector(table(grupos_ward)),
+  Aft.Size    = as.vector(km$size),
+  Bef.Inertia = inercia_grupos(grupos_ward),
+  Aft.Inertia = as.vector(km$withinss) / n_anuncios
+)
+cambios <- rbind(cambios, colSums(cambios))   # última fila: TOTAL
+
+tibble::tibble(
+  Grupo = c(seq_len(nrow(cambios) - 1), "TOTAL"),
+  `Tamaño antes`    = ent(cambios$Bef.Size),
+  `Tamaño después`  = ent(cambios$Aft.Size),
+  `Inercia antes`   = fmt(cambios$Bef.Inertia, 3),
+  `Inercia después` = fmt(cambios$Aft.Inertia, 3)
+) |>
+  knitr::kable(
+    align = c("l", "r", "r", "r", "r"),
+    caption = "Cambios en el proceso de consolidación"
+  )
+```
+
 La inercia de un grupo es la suma de las distancias cuadráticas de sus anuncios a su centro de gravedad, ponderadas por $1/n$. En la fila `TOTAL`, el tamaño y el peso son las sumas de los grupos, mientras que la inercia es la inercia total de la nube de anuncios, es decir, la suma de la inercia intragrupo y la inercia entre grupos.
