@@ -291,4 +291,37 @@ tibble::tibble(
   )
 ```
 
+La tabla siguiente resume el efecto de la consolidación en cada grupo. $\Delta$ tamaño y $\Delta$ inercia son la diferencia entre los valores después y antes de la consolidación. La inercia media por anuncio es la distancia cuadrática media de un anuncio al centro de gravedad de su grupo, $n\,I_k / n_k$, donde $I_k$ es la inercia del grupo $k$ y $n_k$ su tamaño.
+
+```{r}
+#| label: diferencias-consolidacion
+#| echo: true
+#| code-fold: true
+
+# Número con signo explícito; el signo se decide con el valor ya redondeado
+# para no mostrar "−0,000".
+con_signo <- function(x, digitos) {
+  r <- round(x, digitos)
+  signo <- ifelse(r > 0, "+", ifelse(r < 0, "−", ""))
+  paste0(signo, fmt(abs(r), digitos))
+}
+
+g <- seq_len(nrow(cambios) - 1)   # grupos (sin la fila TOTAL)
+
+disp_antes   <- cambios$Bef.Inertia[g] * n_anuncios / cambios$Bef.Size[g]
+disp_despues <- cambios$Aft.Inertia[g] * n_anuncios / cambios$Aft.Size[g]
+
+tibble::tibble(
+  Grupo = g,
+  `Δ tamaño`  = con_signo(cambios$Aft.Size[g] - cambios$Bef.Size[g], 0),
+  `Δ inercia` = con_signo(cambios$Aft.Inertia[g] - cambios$Bef.Inertia[g], 3),
+  `Inercia media por anuncio (antes → después)` =
+    paste0(fmt(disp_antes, 2), " → ", fmt(disp_despues, 2))
+) |>
+  knitr::kable(
+    align = c("l", "r", "r", "r"),
+    caption = "Diferencias de tamaño e inercia por grupo tras la consolidación"
+  )
+```
+
 La inercia de un grupo es la suma de las distancias cuadráticas de sus anuncios a su centro de gravedad, ponderadas por $1/n$. En la fila `TOTAL`, el tamaño y el peso son las sumas de los grupos, mientras que la inercia es la inercia total de la nube de anuncios, es decir, la suma de la inercia intragrupo y la inercia entre grupos.
