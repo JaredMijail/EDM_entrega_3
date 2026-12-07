@@ -361,6 +361,9 @@ datos_acm <- datos |>
       levels = c("1 anuncio", "2–5", "6–20", "21–50", ">50")
     )
   )
+
+na_cols <- colSums(is.na(datos_acm))
+na_cols[na_cols > 0]
 ```
 
 ```{r}
@@ -728,7 +731,7 @@ De las `r nrow(cos2)` categorías activas, `r sum(cos2$cos2_acum >= 0.5)` alcanz
 saveRDS(
   list(
     res_mca        = res_mca,
-    datos_acm      = datos_acm,
+    datos_acm      = datos_mca_etiquetada,
     vars_activas   = vars_activas,
     vars_sup_quali = vars_sup_quali,
     vars_sup_quanti = vars_sup_quanti,
