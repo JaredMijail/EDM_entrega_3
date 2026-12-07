@@ -326,27 +326,30 @@ tibble::tibble(
 
 La inercia de un grupo es la suma de las distancias cuadráticas de sus anuncios a su centro de gravedad, ponderadas por $1/n$. En la fila `TOTAL`, el tamaño y el peso son las sumas de los grupos, mientras que la inercia es la inercia total de la nube de anuncios, es decir, la suma de la inercia intragrupo y la inercia entre grupos.
 
+::: {.panel-tabset}
 
 ```{r}
-FactoClass::cluster.carac(as.data.frame(datos_acm[vars_activas]), grupos_kmeans, 'nominales', 2)
-```
+#| results: asis
+#| echo: false
 
-```{r}
 caracterizacion <- FactoClass::cluster.carac(
   as.data.frame(datos_acm[vars_activas]),
   grupos_kmeans,
   "nominales",
-  v.lim = 2,
+  v.lim = 3.29,
   dn = 3,
   dm = 3,
-  neg = TRUE
+  neg = FALSE
 )
 
 for (i in seq_along(caracterizacion)) {
-  tabla_grupo <- as.data.frame(caracterizacion[[i]])
-  tabla_grupo$Categoria <- rownames(tabla_grupo)
-  rownames(tabla_grupo) <- NULL
+  tabla_grupo <- tibble::rownames_to_column(
+    as.data.frame(caracterizacion[[i]]),
+    var = "Categoria"
+  ) |>
+    tibble::as_tibble()
 
+  # Eliminar redundancia en los nombres de las categorías
   tabla_grupo$Categoria <- sub(
     "^([^.]*)\\.\\1",
     "\\1",
@@ -354,17 +357,26 @@ for (i in seq_along(caracterizacion)) {
     perl = TRUE
   )
 
+  # Excluir p.Value y conservar las demás columnas
   tabla_grupo <- tabla_grupo[, c(
     "Categoria",
     setdiff(names(tabla_grupo), c("Categoria", "p.Value"))
   )]
 
-  cat("\n\n### Grupo ", names(caracterizacion)[i], "\n\n", sep = "")
+  # Ordenar descendente por valor absoluto de Test.Value
+  tabla_grupo <- tabla_grupo[order(-tabla_grupo$Test.Value), ]
+
+  # Encabezado del panel
+  cat("\n## Grupo ", i, "\n\n", sep = "")
 
   print(knitr::kable(
     tabla_grupo,
-    caption = paste("Caracterización del grupo", names(caracterizacion)[i]),
+    caption = paste("Caracterización del grupo", i),
     row.names = FALSE
   ))
+
+  cat("\n\n")
 }
 ```
+:::
+
