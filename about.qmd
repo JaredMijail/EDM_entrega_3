@@ -6,4 +6,6 @@ Este sitio contiene la tercera entrega de Estadística Descriptiva Multivariada 
 
 La página principal redirige a la sección **Construcción de ACM**, donde se documenta la selección de variables, el tratamiento de los datos, la discretización de las variables cuantitativas, la agrupación de categorías poco frecuentes, el ajuste del análisis de correspondencias múltiples y el criterio de Benzécri.
 
+A partir del **ACM** con variables activas (cualitativas y cuantitativas), se sintetiza la estructura de asociación de los datos reteniendo los primeros **14 ejes factoriales** para filtrar el ruido estadístico. Sobre este subespacio se aplica una estrategia combinada de **clasificación jerárquica (método de Ward) y consolidación mediante *K-means***, culminando con la proyección gráfica de los individuos, las elipses de inercia de cada conglomerado y las modalidades activas sobre el primer plano factorial.
+
 El conjunto de datos utilizado es la base enriquecida de PetFinder.my, con 14.993 anuncios y 31 variables.

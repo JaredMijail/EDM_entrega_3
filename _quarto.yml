@@ -5,7 +5,7 @@ project:
     - "*.qmd"
 
 website:
-  title: "EDM_entrega_3"
+  title: "Entrega 03 de EDM"
   description: >-
     Tercera entrega: construcción de un análisis de correspondencias múltiples
     para el conjunto de datos PetFinder enriquecido.
@@ -18,6 +18,8 @@ website:
         text: Inicio
       - href: acm.qmd
         text: ACM
+      - href: agrupamiento.qmd
+        text: Agrupamiento
       - href: about.qmd
         text: Acerca de
   page-footer:
