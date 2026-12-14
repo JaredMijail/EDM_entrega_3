@@ -21,7 +21,9 @@ eig             <- acm_resultados$eig
 rm(acm_resultados)
 ```
 
-## 2. Selección del número de ejes factoriales
+En la presente sección se da a conocer la metodología de agrupamiento implementada para conocer las posibles estructuras de asociación entre los anuncios de la plataforma PetFinder según las 22 veriables activas elegidas. Según el porcentaje de inercia corregido y el criterio de Bénzecri expuesto en la sección del [ACM](acm.qmd) el procedimiento se lleva a cabo reteniendo los primeros 14 ejes factoriales. Se aplica una estrategia de clasiicación combinando el método de Ward y la consolidación con K-means, los cuales se explicarán a continuación.
+
+## 1. Selección del número de ejes factoriales
 
 El agrupamiento se realiza sobre las coordenadas de los anuncios en los primeros 14 ejes factoriales, número elegido con el criterio de Benzécri aplicado en la sección 6 de `acm.qmd`. Los ejes restantes se descartan para que las distancias entre anuncios reflejen la estructura de las asociaciones y no el ruido de los ejes de menor inercia.
 
@@ -35,7 +37,7 @@ n_ejes <- 14
 coord <- res_mca$ind$coord[, seq_len(n_ejes)]
 ```
 
-## 3. Agrupamiento jerárquico con el método de Ward
+## 2. Agrupamiento jerárquico con el método de Ward
 
 El índice de agregación de Ward entre dos grupos $A$ y $B$, con pesos $p_A$ y $p_B$ y centros de gravedad $g_A$ y $g_B$, es
 
@@ -104,7 +106,7 @@ p_arbol <- ggplot2::ggplot(
   )
 ```
 
-## 4. Decisión del número de grupos
+## 3. Decisión del número de grupos
 
 El diagrama de barras muestra los índices de agregación de las últimas 30 fusiones del árbol, de la más costosa a la menos costosa. La barra rotulada con $k$ es el índice de la fusión que reduce la partición de $k$ a $k-1$ grupos, es decir, la pérdida de inercia interclase que esa fusión ocasiona. Un índice alto seguido, a su derecha, por uno mucho menor indica que conservar $k$ grupos evita una pérdida grande de inercia, por lo que sugiere un corte natural en $k$ grupos.
 
@@ -149,7 +151,7 @@ linea_corte <- ggplot2::geom_hline(
 
 ```{r}
 #| label: fig-corte
-#| echo: false
+#| echo: true
 #| layout-ncol: 2
 #| fig-cap: "Corte del árbol de Ward en el índice de agregación 0,025 (línea roja)."
 #| fig-subcap:
@@ -172,10 +174,9 @@ Se corta el árbol en ese índice y se guarda la partición de los anuncios que 
 grupos_ward <- cutree(hcl_anuncios, h = corte)
 ```
 
-## 5. Consolidación con K-means
+## 4. Consolidación con K-means
 
-Las fusiones del método de Ward son irreversibles, de modo que la partición obtenida al cortar el árbol no minimiza necesariamente la inercia intraclase. Para mejorarla se consolida con K-means, tomando como centros iniciales los centros de gravedad de los grupos del corte. Todos los anuncios tienen el mismo peso $1/n$, y se usa el algoritmo de Hartigan y Wong, que es el que `kmeans()` emplea por defecto.
-
+Para minimizar la inercia intraclase se consolida la partición de Ward con K-means, tomando como centros iniciales los centros de gravedad de los grupos del corte.
 ```{r}
 #| label: kmeans-consolidacion
 #| echo: true
@@ -190,7 +191,7 @@ km <- kmeans(coord, centers = centros_ward, iter.max = 50)
 grupos_kmeans <- km$cluster
 ```
 
-El resumen de los grupos replica la tabla `clus.summ` de `FactoClass` a partir del objeto de `kmeans()`. Para cada grupo de la partición consolidada calcula el tamaño, la inercia intragrupo, el peso y la distancia cuadrática de su centro de gravedad al centro global, con pesos uniformes $1/n$.
+Para cada grupo de la partición consolidada calcula el tamaño, la inercia dentro de cada grupo, el peso y la distancia cuadrática de su centro de gravedad al centro global, con pesos uniformes $1/n$.
 
 ```{r}
 #| label: resumen-grupos
@@ -223,7 +224,7 @@ generar_clus_summ <- function(datos, modelo_km) {
   )
 
   # Calcular inercia total de la nube para la fila TOTAL
-  inercia_total <- sum(sweep(datos, 2, centro_global, "-")^2) / n
+  inercia_total <- modelo_km$tot.withinss / n
 
   fila_total <- data.frame(
     Size = sum(size),
@@ -253,7 +254,7 @@ tibble::tibble(
   )
 ```
 
-La siguiente tabla compara, grupo por grupo, la partición obtenida al cortar el árbol de Ward (antes) con la partición consolidada con K-means (después): el tamaño de cada grupo y su inercia intragrupo. En la fila `TOTAL`, la inercia es la inercia intraclase de cada partición, es decir, la suma de la inercia de sus grupos.
+La siguiente tabla compara, grupo por grupo, la partición obtenida al cortar el árbol de Ward (antes) con la partición consolidada con K-means (después): el tamaño de cada grupo y su inercia intragrupo. En la fila `TOTAL`, la inercia es la inercia intraclase de cada partición, es decir, la suma de la inercia de sus grupos. $\Delta$ tamaño y $\Delta$ inercia son la diferencia entre los valores después y antes de la consolidación.
 
 ```{r}
 #| label: cambios-consolidacion
@@ -278,26 +279,6 @@ cambios <- data.frame(
 )
 cambios <- rbind(cambios, colSums(cambios))   # última fila: TOTAL
 
-tibble::tibble(
-  Grupo = c(seq_len(nrow(cambios) - 1), "TOTAL"),
-  `Tamaño antes`    = ent(cambios$Bef.Size),
-  `Tamaño después`  = ent(cambios$Aft.Size),
-  `Inercia antes`   = fmt(cambios$Bef.Inertia, 3),
-  `Inercia después` = fmt(cambios$Aft.Inertia, 3)
-) |>
-  knitr::kable(
-    align = c("l", "r", "r", "r", "r"),
-    caption = "Cambios en el proceso de consolidación"
-  )
-```
-
-La tabla siguiente resume el efecto de la consolidación en cada grupo. $\Delta$ tamaño y $\Delta$ inercia son la diferencia entre los valores después y antes de la consolidación. La inercia media por anuncio es la distancia cuadrática media de un anuncio al centro de gravedad de su grupo, $n\,I_k / n_k$, donde $I_k$ es la inercia del grupo $k$ y $n_k$ su tamaño.
-
-```{r}
-#| label: diferencias-consolidacion
-#| echo: true
-#| code-fold: true
-
 # Número con signo explícito; el signo se decide con el valor ya redondeado
 # para no mostrar "−0,000".
 con_signo <- function(x, digitos) {
@@ -312,25 +293,31 @@ disp_antes   <- cambios$Bef.Inertia[g] * n_anuncios / cambios$Bef.Size[g]
 disp_despues <- cambios$Aft.Inertia[g] * n_anuncios / cambios$Aft.Size[g]
 
 tibble::tibble(
-  Grupo = g,
-  `Δ tamaño`  = con_signo(cambios$Aft.Size[g] - cambios$Bef.Size[g], 0),
-  `Δ inercia` = con_signo(cambios$Aft.Inertia[g] - cambios$Bef.Inertia[g], 3),
-  `Inercia media por anuncio (antes → después)` =
-    paste0(fmt(disp_antes, 2), " → ", fmt(disp_despues, 2))
+  Grupo = c(seq_len(nrow(cambios) - 1), "TOTAL"),
+  `Tamaño antes`    = ent(cambios$Bef.Size),
+  `Tamaño después`  = ent(cambios$Aft.Size),
+  `Δ tamaño`  = c(con_signo(cambios$Aft.Size[g] - cambios$Bef.Size[g], 0), '–'),
+  `Inercia antes`   = fmt(cambios$Bef.Inertia, 3),
+  `Inercia después` = fmt(cambios$Aft.Inertia, 3),
+  `Δ inercia` = c(con_signo(cambios$Aft.Inertia[g] - cambios$Bef.Inertia[g], 3), '–')
 ) |>
   knitr::kable(
-    align = c("l", "r", "r", "r"),
-    caption = "Diferencias de tamaño e inercia por grupo tras la consolidación"
+    align = c("l", "r", "r", "r", "r"),
+    caption = "Cambios en el proceso de consolidación"
   )
 ```
 
 La inercia de un grupo es la suma de las distancias cuadráticas de sus anuncios a su centro de gravedad, ponderadas por $1/n$. En la fila `TOTAL`, el tamaño y el peso son las sumas de los grupos, mientras que la inercia es la inercia total de la nube de anuncios, es decir, la suma de la inercia intragrupo y la inercia entre grupos.
 
+## 5. Caracterización de los grupos
+
+### Variables activas
+
 ::: {.panel-tabset}
 
 ```{r}
 #| results: asis
-#| echo: false
+#| echo: true
 
 caracterizacion <- FactoClass::cluster.carac(
   as.data.frame(datos_acm[vars_activas]),
@@ -381,20 +368,293 @@ for (i in seq_along(caracterizacion)) {
 :::
 
 
-## 6. Proyección de las clases sobre el plano factorial
+```{r}
+#| label: fig-vtest-caracterizacion
+#| fig-cap: "Categorías más representativas por grupo según el valor test (Test.Value ≥ 3.29)"
+#| fig-width: 11
+#| fig-height: 7
+#| warning: false
+#| message: false
+
+# 1. Consolidar todos los grupos de 'caracterizacion' aplicando tu misma limpieza de nombres
+df_carac <- imap_dfr(caracterizacion, function(mat, idx) {
+  if (is.null(mat) || nrow(mat) == 0) return(NULL)
+  
+  df <- tibble::rownames_to_column(as.data.frame(mat), var = "Categoria")
+  
+  # Tu misma limpieza de nombres redundantes
+  df$Categoria <- sub("^([^.]*)\\.\\1", "\\1", df$Categoria, perl = TRUE)
+  
+  df %>%
+    mutate(Grupo = paste("Grupo", idx)) %>%
+    arrange(desc(Test.Value)) %>%
+    slice_head(n = 8) # Muestra las 8 categorías principales por grupo (ajusta según necesidad)
+})
+
+# 2. Gráfico de barras horizontales faceteado por Grupo
+ggplot(df_carac, aes(x = reorder(Categoria, Test.Value), y = Test.Value, fill = Grupo)) +
+  geom_col(show.legend = FALSE, width = 0.7) +
+  geom_hline(yintercept = 3.29, linetype = "dashed", color = "gray30") +
+  geom_text(aes(label = round(Test.Value, 1)), hjust = -0.15, size = 3.2) +
+  coord_flip() +
+  facet_wrap(~ Grupo, scales = "free_y") +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+  scale_fill_brewer(palette = "Set2") +
+  labs(
+    x = NULL,
+    y = "Valor Test (Test.Value)",
+    subtitle = "Línea punteada indica el umbral de significancia definido (v.lim = 3.29)"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    strip.text = element_text(face = "bold", size = 11),
+    panel.grid.minor = element_blank()
+  )
+```
+
+```{r}
+#| label: fig-perfil-porcentajes
+#| fig-cap: "Comparación entre la proporción dentro del grupo (Mod/Cla) y la proporción global de la muestra"
+#| fig-width: 14
+#| fig-height: 8
+#| warning: false
+#| message: false
+
+ggplot(df_carac, aes(y = reorder(Categoria, Cat.Class))) +
+  geom_segment(aes(x = Global, xend = Cat.Class, yend = Categoria),
+               color = "gray65", linewidth = 0.9) +
+  geom_point(aes(x = Global, color = "Global (Muestra)"), size = 2.8) +
+  geom_point(aes(x = Cat.Class, color = "En el Grupo (Cat.Class)"), size = 3.2) +
+  facet_wrap(~ Grupo, scales = "free_y") +
+  scale_color_manual(
+    name = "Proporción (%)",
+    values = c("Global (Muestra)" = "#7f7f7f", "En el Grupo (Cat.Class)" = "#1f77b4")
+  ) +
+  labs(
+    x = "Porcentaje de individuos (%)",
+    y = NULL
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    legend.position = "top",
+    strip.text = element_text(face = "bold", size = 11),
+    panel.grid.minor = element_blank()
+  )
+```
+
+
+### Variables suplementarias
+
+#### Cualitativas
+
+::: {.panel-tabset}
+```{r}
+#| label: carac-sup-quali
+#| results: asis
+#| warning: false
+#| message: false
+
+carac_sup_quali <- FactoClass::cluster.carac(
+  as.data.frame(datos_acm[vars_sup_quali]),
+  grupos_kmeans,
+  tipo.v = "nominales",
+  v.lim  = 2,     # Umbral estándar (p < 0.05); puedes dejar 3.29 si quieres ser más estricto
+  dn     = 3,
+  dm     = 3,
+  neg    = FALSE
+)
+
+# Imprimir tablas por grupo con tu mismo formato limpio
+for (i in seq_along(carac_sup_quali)) {
+  if (is.null(carac_sup_quali[[i]]) || nrow(carac_sup_quali[[i]]) == 0) next
+  
+  tabla_sup <- tibble::rownames_to_column(
+    as.data.frame(carac_sup_quali[[i]]),
+    var = "Categoria"
+  )
+  tabla_sup$Categoria <- sub("^([^.]*)\\.\\1", "\\1", tabla_sup$Categoria, perl = TRUE)
+  tabla_sup <- tabla_sup[, c("Categoria", setdiff(names(tabla_sup), c("Categoria", "p.Value")))]
+  tabla_sup <- tabla_sup[order(-tabla_sup$Test.Value), ]
+  
+  cat("\n### Grupo ", i, "\n\n", sep = "")
+  print(knitr::kable(tabla_sup, row.names = FALSE))
+  cat("\n\n")
+}
+```
+:::
+
+```{r}
+#| label: fig-sup-quali-caracterizacion
+#| fig-cap: "Caracterización de los clústeres mediante variables suplementarias cualitativas"
+#| fig-subcap:
+#|   - "Valores Test (Test.Value) de las categorías suplementarias significativas"
+#|   - "Proporción dentro del grupo (Cat.Class) frente a la proporción global"
+#| layout-ncol: 1
+#| fig-width: 11
+#| fig-height: 7
+#| warning: false
+#| message: false
+
+library(FactoClass)
+library(ggplot2)
+library(dplyr)
+library(purrr)
+
+# 1. Calcular la caracterización de los grupos con las variables suplementarias cualitativas
+#    (Si tus columnas suplementarias están en 'datos_acm' en lugar de 'datos_acm', cambia el nombre aquí)
+carac_sup_quali <- FactoClass::cluster.carac(
+  as.data.frame(datos_acm[vars_sup_quali]),
+  grupos_kmeans,
+  tipo.v = "nominales",
+  v.lim  = 2,     # Umbral estándar (p < 0.05); súbelo a 3.29 si quieres filtrar más
+  dn     = 3,
+  dm     = 3,
+  neg    = FALSE
+)
+
+# 2. Consolidar los resultados en un único data frame limpiando los nombres redundantes
+df_sup_quali <- imap_dfr(carac_sup_quali, function(mat, idx) {
+  if (is.null(mat) || nrow(mat) == 0) return(NULL)
+  
+  df <- tibble::rownames_to_column(as.data.frame(mat), var = "Categoria")
+  df$Categoria <- sub("^([^.]*)\\.\\1", "\\1", df$Categoria, perl = TRUE)
+  
+  df %>%
+    mutate(Grupo = paste("Grupo", idx)) %>%
+    arrange(desc(Test.Value)) %>%
+    slice_head(n = 8) # Top 8 categorías suplementarias por grupo
+})
+
+# 3. Gráfico 1: Barras horizontales de Valores Test (Test.Value)
+ggplot(df_sup_quali, aes(x = reorder(Categoria, Test.Value), y = Test.Value, fill = Grupo)) +
+  geom_col(show.legend = FALSE, width = 0.7) +
+  geom_hline(yintercept = 2, linetype = "dashed", color = "gray30") +
+  geom_text(aes(label = round(Test.Value, 1)), hjust = -0.15, size = 3.2) +
+  coord_flip() +
+  facet_wrap(~ Grupo, scales = "free_y") +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+  scale_fill_brewer(palette = "Set2") +
+  labs(
+    x = NULL,
+    y = "Valor Test (Test.Value)",
+    subtitle = "Línea punteada indica el umbral de significancia (v.lim = 2)"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    strip.text = element_text(face = "bold", size = 11),
+    panel.grid.minor = element_blank()
+  )
+
+# 4. Gráfico 2: Dumbbell plot comparando Cat.Class vs Global
+ggplot(df_sup_quali, aes(y = reorder(Categoria, Cat.Class))) +
+  geom_segment(aes(x = Global, xend = Cat.Class, yend = Categoria),
+               color = "gray65", linewidth = 0.9) +
+  geom_point(aes(x = Global, color = "Global (Muestra)"), size = 2.8) +
+  geom_point(aes(x = Cat.Class, color = "En el Grupo (Cat.Class)"), size = 3.2) +
+  facet_wrap(~ Grupo, scales = "free_y") +
+  scale_color_manual(
+    name = "Proporción (%)",
+    values = c("Global (Muestra)" = "#7f7f7f", "En el Grupo (Cat.Class)" = "#1f77b4")
+  ) +
+  labs(
+    x = "Porcentaje de individuos (%)",
+    y = NULL
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    legend.position = "top",
+    strip.text = element_text(face = "bold", size = 11),
+    panel.grid.minor = element_blank()
+  )
+```
+
+#### Cuantitativas
+
+::: {.panel-tabset}
+```{r}
+#| label: carac-sup-quanti
+#| results: asis
+#| warning: false
+#| message: false
+
+carac_sup_quanti <- FactoClass::cluster.carac(
+  as.data.frame(datos_acm[vars_sup_quanti]),
+  grupos_kmeans,
+  tipo.v = "continuas",
+  v.lim  = 2,
+  dn     = 3,
+  dm     = 3,
+  neg    = TRUE   # TRUE permite ver también si un grupo tiene medias significativamente MÁS BAJAS
+)
+
+for (i in seq_along(carac_sup_quanti)) {
+  if (is.null(carac_sup_quanti[[i]]) || nrow(carac_sup_quanti[[i]]) == 0) next
+  
+  tabla_num <- tibble::rownames_to_column(
+    as.data.frame(carac_sup_quanti[[i]]),
+    var = "Variable"
+  )
+  tabla_num <- tabla_num[, c("Variable", setdiff(names(tabla_num), c("Variable", "p.Value")))]
+  tabla_num <- tabla_num[order(-abs(tabla_num$Test.Value)), ]
+  
+  cat("\n### Grupo ", i, sep = "")
+  print(knitr::kable(tabla_num, row.names = FALSE))
+  cat("\n\n")
+}
+```
+
+:::
+
+```{r}
+#| label: fig-sup-quanti-boxplots
+#| fig-cap: "Distribución de las variables suplementarias cuantitativas por clúster"
+#| fig-width: 10
+#| fig-height: 6
+#| warning: false
+#| message: false
+
+library(ggplot2)
+library(tidyr)
+library(dplyr)
+
+df_quanti <- datos_acm %>%
+  select(all_of(vars_sup_quanti)) %>%
+  mutate(Grupo = as.factor(grupos_kmeans)) %>%
+  pivot_longer(cols = all_of(vars_sup_quanti), names_to = "Variable", values_to = "Valor")
+
+# Calcular media global por variable para dibujarla como referencia
+medias_globales <- df_quanti %>%
+  group_by(Variable) %>%
+  summarise(Media_Global = mean(Valor, na.rm = TRUE))
+
+ggplot(df_quanti, aes(x = Grupo, y = Valor, fill = Grupo)) +
+  geom_boxplot(alpha = 0.75, outlier.alpha = 0.4, show.legend = FALSE) +
+  geom_hline(data = medias_globales, aes(yintercept = Media_Global),
+             linetype = "dashed", color = "red", linewidth = 0.8) +
+  facet_wrap(~ Variable, scales = "free_y") +
+  scale_fill_brewer(palette = "Set2") +
+  labs(
+    x = "Clúster",
+    y = "Valor",
+    subtitle = "La línea roja punteada indica la media global de toda la muestra"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(strip.text = element_text(face = "bold"))
+```
+
+## 5. Proyección de las clases sobre el plano factorial
 
 Siguiendo la estrategia combinada de análisis factorial y clasificación propuesta por Pardo (2020), se retienen los primeros **14 ejes factoriales** del Análisis de Correspondencias Múltiples (`res_mca`) para eliminar el ruido de las últimas dimensiones y ejecutar sobre ese subespacio la clasificación jerárquica (Ward) consolidada con *K-means*. Posteriormente, se proyectan los individuos, los centros de gravedad de cada clase y sus elipses de dispersión sobre el primer plano factorial (dimensiones 1 y 2).
 
 ```{r}
 #| label: fig-proyeccion-mca-clases
 #| fig-cap: "Proyección de individuos por clase (obtenidas sobre los primeros 14 ejes) y modalidades activas en el primer plano factorial"
-#| fig-width: 12
-#| fig-height: 6
+#| fig-width: 14
+#| fig-height: 8
 #| warning: false
 #| message: false
 
-library(ade4)
-library(FactoMineR)
+
 
 # 1. Restringir res_mca a los primeros 14 ejes para la clasificación
 res_mca_14 <- res_mca
@@ -447,4 +707,3 @@ abline(h = 0, v = 0, lty = 2, col = "gray60")
 
 par(mfrow = c(1, 1))
 ```
-

@@ -5,8 +5,9 @@
 
 # Verificación temprana: si falta un paquete, se muestra una instrucción útil
 # en lugar del error críptico de loadNamespace().
+
 paquetes_requeridos <- c(
-  "tidyverse", "here", "knitr", "FactoMineR", "factoextra", "ggrepel"
+  "tidyverse", "here", "knitr", "FactoMineR", "factoextra", "ggrepel", 'ggplot2', 'dplyr', 'purrr', 'ade4'
 )
 paquetes_faltantes <- paquetes_requeridos[
   !vapply(paquetes_requeridos, requireNamespace, logical(1), quietly = TRUE)
@@ -28,6 +29,11 @@ suppressPackageStartupMessages({
   library(knitr)
   library(FactoMineR)
   library(factoextra)
+  library(ggrepel)
+  library(ggplot2)
+  library(dplyr)
+  library(purrr)
+  library(ade4)
 })
 
 options(OutDec = ",")

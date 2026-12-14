@@ -741,7 +741,6 @@ saveRDS(
 )
 ```
 
-
 ## 6. Criterio de Benzécri
 
 El porcentaje bruto de inercia de un ACM está diluido por el número de variables activas. Benzécri propone corregir los valores propios para quedarse solo con la inercia que supera el nivel medio $1/p$:
