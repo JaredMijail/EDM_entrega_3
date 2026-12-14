@@ -21,7 +21,7 @@ eig             <- acm_resultados$eig
 rm(acm_resultados)
 ```
 
-En la presente sección se da a conocer la metodología de agrupamiento implementada para conocer las posibles estructuras de asociación entre los anuncios de la plataforma PetFinder según las 22 veriables activas elegidas. Según el porcentaje de inercia corregido y el criterio de Bénzecri expuesto en la sección del [ACM](acm.qmd) el procedimiento se lleva a cabo reteniendo los primeros 14 ejes factoriales. Se aplica una estrategia de clasiicación combinando el método de Ward y la consolidación con K-means, los cuales se explicarán a continuación.
+En la presente sección se da a conocer la metodología de agrupamiento implementada para conocer las posibles estructuras de asociación entre los anuncios de la plataforma PetFinder según sus variables cualitativas y cuantitativas. De acuerdo con el porcentaje de inercia corregido y el criterio de Bénzecri expuesto en la sección del [ACM](acm.qmd) la clasificación se lleva a cabo reteniendo los primeros 14 ejes factoriales y la proyección sobre el plano factorial usando los 2 primeros. Se aplica una estrategia de clasiicación combinando el método de Ward y la consolidación con K-means, los cuales se explicarán a continuación.
 
 ## 1. Selección del número de ejes factoriales
 
@@ -108,7 +108,7 @@ p_arbol <- ggplot2::ggplot(
 
 ## 3. Decisión del número de grupos
 
-El diagrama de barras muestra los índices de agregación de las últimas 30 fusiones del árbol, de la más costosa a la menos costosa. La barra rotulada con $k$ es el índice de la fusión que reduce la partición de $k$ a $k-1$ grupos, es decir, la pérdida de inercia interclase que esa fusión ocasiona. Un índice alto seguido, a su derecha, por uno mucho menor indica que conservar $k$ grupos evita una pérdida grande de inercia, por lo que sugiere un corte natural en $k$ grupos.
+El diagrama de barras muestra los índices de agregación de las últimas 30 fusiones del árbol, de la más costosa a la menos costosa. La barra rotulada con $k$ es el índice de la fusión que reduce la partición de $k$ a $k-1$ grupos, es decir, la pérdida de inercia interclase que esa fusión ocasiona. Un índice alto seguido (a su derecha) por uno mucho menor indica que conservar $k$ grupos evita una pérdida grande de inercia, por lo que sugiere un corte natural en $k$ grupos.
 
 ```{r}
 #| label: indices
@@ -191,6 +191,8 @@ km <- kmeans(coord, centers = centros_ward, iter.max = 50)
 grupos_kmeans <- km$cluster
 ```
 
+## Partición con K-means
+
 Para cada grupo de la partición consolidada calcula el tamaño, la inercia dentro de cada grupo, el peso y la distancia cuadrática de su centro de gravedad al centro global, con pesos uniformes $1/n$.
 
 ```{r}
@@ -254,7 +256,22 @@ tibble::tibble(
   )
 ```
 
-La siguiente tabla compara, grupo por grupo, la partición obtenida al cortar el árbol de Ward (antes) con la partición consolidada con K-means (después): el tamaño de cada grupo y su inercia intragrupo. En la fila `TOTAL`, la inercia es la inercia intraclase de cada partición, es decir, la suma de la inercia de sus grupos. $\Delta$ tamaño y $\Delta$ inercia son la diferencia entre los valores después y antes de la consolidación.
+
+En el resumen se puede obervar que los grupos son de tamaño variable. Por otra parte, la inercia nos indica la variabilidad dentro de cada grupo. En este caso se tiene que la inercia de los grupos varía entre $0,03$ y $0,17$ lo cual indica que son homogéneos dentro. Finalmente, la distancia al cuadrado al centro global aporta información sobre qué tan alejado está el grupo del promedio global de los grupos; aquí podemos observar que el grupo 7 es el más lejano mientras que el 3 es el más cercano.
+
+Haciendo una revisión más detallada se puede destacar lo siguiente:
+
+
+- El grupo 7 es el grupo más homogéneo (inercia = $0,0359$), más pequeño (peso = $0,0368$) y también es atípico (distancia al cuadrado = $2,4974$).
+
+- Los grupos 2, 5 y 6 son grupos medianos (pesos = $10,69\%$, $12,17\%$ y $7,64\%$) y se diferencian del promedio global (distancias al cuadrado = $0,7490$, $0,5350$ y $0,4835$).
+
+
+- Los grupos 1, 4 y 3 son los grupos más grandes (pesos = $21,11\%$, $19,13\%$ y $25,59\%$) y cercanos al promedio (distancias al cuadradp = $0,2852$, $0,2257$ y $0,1855$).
+
+## Cambios en la consolidación
+
+La siguiente tabla compara, grupo por grupo, la partición obtenida al cortar el árbol de Ward (antes) con la partición consolidada con K-means (después): el tamaño de cada grupo y su inercia intragrupo. $\Delta$ tamaño y $\Delta$ inercia son la diferencia entre los valores después y antes de la consolidación.
 
 ```{r}
 #| label: cambios-consolidacion
@@ -307,11 +324,23 @@ tibble::tibble(
   )
 ```
 
-La inercia de un grupo es la suma de las distancias cuadráticas de sus anuncios a su centro de gravedad, ponderadas por $1/n$. En la fila `TOTAL`, el tamaño y el peso son las sumas de los grupos, mientras que la inercia es la inercia total de la nube de anuncios, es decir, la suma de la inercia intragrupo y la inercia entre grupos.
+De acuerdo con el resumen de los cambios en la consolidación, se puede resaltar lo siguiente:
+
+- Los grupos 1 y 6 ganaron más individuos respecto a los demás (`Δ tamaño` = $+318$, $+173$).
+
+- Los grupos 3 y 4 perdieron más individuos respecto a los otros (`Δ tamaño` = $−298$, $−186$).
+
+- El grupo 7 no sufrió cambios en su tamaño (`Δ tamaño` = $0$).
+
+- La inercia de todos los grupos se mantuvo prácticamente igual con incrementos y decrementos cercanos a cero. La diferencia absoluta de inercia mayor es la del grupo 3 (`Δ inercia` = $-0,036$)
 
 ## 5. Caracterización de los grupos
 
-### Variables activas
+A continuación se describe la caracterización de los grupos previamente formados durante la consolidación. Por fines prácticos se expondrán aparte las caracterizaciones según las variables activas y suplementarias, pero posteriormente se unificarán los resultados para la interpretación final.
+
+### Caracterización según las variables activas
+
+De acuerdo con las 22 variables activas previamente seleccionadas, 
 
 ::: {.panel-tabset}
 
