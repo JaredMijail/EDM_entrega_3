@@ -495,11 +495,6 @@ for (i in seq_along(carac_sup_quali)) {
 #| warning: false
 #| message: false
 
-library(FactoClass)
-library(ggplot2)
-library(dplyr)
-library(purrr)
-
 # 1. Calcular la caracterización de los grupos con las variables suplementarias cualitativas
 #    (Si tus columnas suplementarias están en 'datos_acm' en lugar de 'datos_acm', cambia el nombre aquí)
 carac_sup_quali <- FactoClass::cluster.carac(
@@ -613,10 +608,6 @@ for (i in seq_along(carac_sup_quanti)) {
 #| warning: false
 #| message: false
 
-library(ggplot2)
-library(tidyr)
-library(dplyr)
-
 df_quanti <- datos_acm %>%
   select(all_of(vars_sup_quanti)) %>%
   mutate(Grupo = as.factor(grupos_kmeans)) %>%
@@ -648,36 +639,26 @@ Siguiendo la estrategia combinada de análisis factorial y clasificación propue
 
 ```{r}
 #| label: fig-proyeccion-mca-clases
-#| fig-cap: "Proyección de individuos por clase (obtenidas sobre los primeros 14 ejes) y modalidades activas en el primer plano factorial"
-#| fig-width: 14
-#| fig-height: 8
+#| fig-cap: "Proyección de individuos por clase (panel izquierdo) y proyección conjunta de modalidades activas y centros de gravedad de los grupos (panel derecho)"
+#| fig-width: 12
+#| fig-height: 6
 #| warning: false
 #| message: false
 
-
-
-# 1. Restringir res_mca a los primeros 14 ejes para la clasificación
-res_mca_14 <- res_mca
-res_mca_14$ind$coord <- res_mca$ind$coord[, 1:14, drop = FALSE]
-res_mca_14$var$coord <- res_mca$var$coord[, 1:14, drop = FALSE]
-res_mca_14$eig       <- res_mca$eig[1:14, , drop = FALSE]
-
-# 2. Clasificación (Ward + consolidación K-means) sobre los 14 primeros ejes
-#    (Si ya calculaste tus clústeres previamente sobre esos 14 ejes, reemplaza estas
-#     dos líneas por: clases <- as.factor(tu_vector_de_clases))
-res_hcpc <- HCPC(res_mca_14, nb.clust = -1, graph = FALSE)
-clases   <- res_hcpc$data.clust$clust
-
-# 3. Coordenadas del primer plano factorial (ejes 1 y 2) para graficar
+# 1. Coordenadas del primer plano factorial (ejes 1 y 2)
 coords_ind <- as.data.frame(res_mca$ind$coord[, 1:2])
 coords_mod <- as.data.frame(res_mca$var$coord[, 1:2])
+clases     <- as.factor(grupos_kmeans)
 
-# 4. Gráfico conjunto (replicando la salida de FactoClass)
+# 2. Calcular los centros de gravedad (promedios en Dim 1 y Dim 2) de cada grupo
+centros_grupos <- aggregate(coords_ind, by = list(Grupo = clases), FUN = mean)
+etiquetas_g    <- paste0("G", centros_grupos$Grupo)
+
+# 3. Configurar paneles y paleta de colores
 par(mfrow = c(1, 2), mar = c(4, 4, 3, 1))
-
 paleta <- c("#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2")[1:nlevels(clases)]
 
-# Panel izquierdo: Individuos coloreados por clase y elipses de inercia
+# --- PANEL IZQUIERDO: Individuos y elipses de inercia ---
 s.class(dfxy = coords_ind,
         fac = clases,
         xax = 1,
@@ -692,18 +673,41 @@ s.class(dfxy = coords_ind,
         csub = 1.0)
 abline(h = 0, v = 0, lty = 2, col = "gray60")
 
-# Panel derecho: Modalidades activas mejor representadas en el plano 1-2
-cos2_plano <- rowSums(res_mca$var$cos2[, 1:2])
+# --- PANEL DERECHO: Modalidades activas + Cajitas coloreadas de los grupos ---
+cos2_plano    <- rowSums(res_mca$var$cos2[, 1:2])
 mod_filtradas <- coords_mod[cos2_plano >= 0.15, ]
 
+# Dibujar primero las modalidades activas
 s.label(dfxy = mod_filtradas,
         xax = 1,
         yax = 2,
-        clabel = 0.75,
+        clabel = 0.72,
         boxes = TRUE,
-        sub = "Modalidades activas (cos² ≥ 0.15)",
+        sub = "Modalidades activas (cos² ≥ 0.15) y Centros de Grupo",
         csub = 1.0)
 abline(h = 0, v = 0, lty = 2, col = "gray60")
+
+# Dibujar las cajitas coloreadas con texto blanco en los centros de gravedad
+x_g <- centros_grupos[, 2]
+y_g <- centros_grupos[, 3]
+
+ancho_caja <- strwidth(etiquetas_g, cex = 0.95, font = 2) * 1.45
+alto_caja  <- strheight(etiquetas_g, cex = 0.95, font = 2) * 1.65
+
+rect(xleft   = x_g - ancho_caja / 2,
+     ybottom = y_g - alto_caja / 2,
+     xright  = x_g + ancho_caja / 2,
+     ytop    = y_g + alto_caja / 2,
+     col     = paleta,
+     border  = "white",
+     lwd     = 1.2)
+
+text(x      = x_g,
+     y      = y_g,
+     labels = etiquetas_g,
+     col    = "white",
+     font   = 2,
+     cex    = 0.95)
 
 par(mfrow = c(1, 1))
 ```
