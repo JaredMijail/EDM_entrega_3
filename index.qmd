@@ -1,6 +1,7 @@
 ---
-title: "Redirigiendo al ACM"
+title: "Inicio"
 ---
+
 Diríjase a la sección de su interés:
 
 - [Análisis de Correspondencias Múltiple (ACM)](acm.html)
