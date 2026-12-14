@@ -380,3 +380,71 @@ for (i in seq_along(caracterizacion)) {
 ```
 :::
 
+
+## 6. Proyección de las clases sobre el plano factorial
+
+Siguiendo la estrategia combinada de análisis factorial y clasificación propuesta por Pardo (2020), se retienen los primeros **14 ejes factoriales** del Análisis de Correspondencias Múltiples (`res_mca`) para eliminar el ruido de las últimas dimensiones y ejecutar sobre ese subespacio la clasificación jerárquica (Ward) consolidada con *K-means*. Posteriormente, se proyectan los individuos, los centros de gravedad de cada clase y sus elipses de dispersión sobre el primer plano factorial (dimensiones 1 y 2).
+
+```{r}
+#| label: fig-proyeccion-mca-clases
+#| fig-cap: "Proyección de individuos por clase (obtenidas sobre los primeros 14 ejes) y modalidades activas en el primer plano factorial"
+#| fig-width: 12
+#| fig-height: 6
+#| warning: false
+#| message: false
+
+library(ade4)
+library(FactoMineR)
+
+# 1. Restringir res_mca a los primeros 14 ejes para la clasificación
+res_mca_14 <- res_mca
+res_mca_14$ind$coord <- res_mca$ind$coord[, 1:14, drop = FALSE]
+res_mca_14$var$coord <- res_mca$var$coord[, 1:14, drop = FALSE]
+res_mca_14$eig       <- res_mca$eig[1:14, , drop = FALSE]
+
+# 2. Clasificación (Ward + consolidación K-means) sobre los 14 primeros ejes
+#    (Si ya calculaste tus clústeres previamente sobre esos 14 ejes, reemplaza estas
+#     dos líneas por: clases <- as.factor(tu_vector_de_clases))
+res_hcpc <- HCPC(res_mca_14, nb.clust = -1, graph = FALSE)
+clases   <- res_hcpc$data.clust$clust
+
+# 3. Coordenadas del primer plano factorial (ejes 1 y 2) para graficar
+coords_ind <- as.data.frame(res_mca$ind$coord[, 1:2])
+coords_mod <- as.data.frame(res_mca$var$coord[, 1:2])
+
+# 4. Gráfico conjunto (replicando la salida de FactoClass)
+par(mfrow = c(1, 2), mar = c(4, 4, 3, 1))
+
+paleta <- c("#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2")[1:nlevels(clases)]
+
+# Panel izquierdo: Individuos coloreados por clase y elipses de inercia
+s.class(dfxy = coords_ind,
+        fac = clases,
+        xax = 1,
+        yax = 2,
+        col = paleta,
+        cpoint = 0.9,
+        clabel = 1.1,
+        cellipse = 1.5,
+        axesell = TRUE,
+        sub = paste0("Clases sobre 14 ejes (Dim 1: ", round(res_mca$eig[1, 2], 1),
+                     "% | Dim 2: ", round(res_mca$eig[2, 2], 1), "%)"),
+        csub = 1.0)
+abline(h = 0, v = 0, lty = 2, col = "gray60")
+
+# Panel derecho: Modalidades activas mejor representadas en el plano 1-2
+cos2_plano <- rowSums(res_mca$var$cos2[, 1:2])
+mod_filtradas <- coords_mod[cos2_plano >= 0.15, ]
+
+s.label(dfxy = mod_filtradas,
+        xax = 1,
+        yax = 2,
+        clabel = 0.75,
+        boxes = TRUE,
+        sub = "Modalidades activas (cos² ≥ 0.15)",
+        csub = 1.0)
+abline(h = 0, v = 0, lty = 2, col = "gray60")
+
+par(mfrow = c(1, 1))
+```
+
