@@ -27,7 +27,7 @@ De acuerdo con el porcentaje de inercia corregido y el criterio de Bénzecri exp
 
 ```{r}
 #| label: tabla-benzecri
-#| echo: false
+#| echo: true
 
 # Se muestran las dimensiones con % corregido > 0 y la primera con % corregido
 # igual a cero; de la siguiente en adelante el % corregido es cero y no se
@@ -52,7 +52,7 @@ eig |>
 
 ```{r}
 #| label: fig-benzecri
-#| echo: false
+#| echo: true
 #| fig-cap: "Comparación entre el porcentaje bruto y el porcentaje corregido por Benzécri."
 
 d_benz <- eig |>
