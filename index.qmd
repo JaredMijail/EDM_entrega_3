@@ -5,4 +5,6 @@ title: "Inicio"
 Diríjase a la sección de su interés:
 
 - [Análisis de Correspondencias Múltiple (ACM)](acm.html)
-- [Agrupamiento](agrupamiento.html)
+- [Agrupamiento (ACM)](agrupamiento.html)
+- [Análisis Factorial Múltiple (AFM)](afm.qmd)
+- [Segmentación (AFM)](agrupamiento_afm.qmd)
