@@ -1007,10 +1007,87 @@ resumen |>
 **Conclusiones para la entidad contratante.**
 
 - La base se segmenta en **10 grupos** con perfiles de publicación reconocibles. El grupo base de gatos gratuitos concentra cerca de un tercio de los anuncios.
-- Los **rescatistas grandes con perros** muestran la adopción más rápida; los grupos de **salud sin confirmar** y **Estado 41327** concentran la mayor proporción de anuncios sin adopción.
+- El **Grupo 3 (rescatistas grandes con perros)** presenta la menor proporción de anuncios sin adopción (10,4 %) y plazos intermedios (8–90 días); los grupos de **salud sin confirmar** (G5) y **Estado 41327** (G9) concentran la mayor proporción de anuncios sin adopción.
 - La segmentación es **descriptiva y operativa**: sirve para priorizar revisión de anuncios, completar información y diseñar campañas, no para predecir la adopción de un anuncio individual.
 - La separación entre grupos es moderada (silueta `r fmt(sil_media, 3)`); conviene usar los segmentos como guía, no como fronteras rígidas.
 - La calidad de los datos condiciona la lectura: se excluyeron 551 anuncios (91,65 % gatos) por falta de sentimiento. Completar esa información es la mejora más directa para futuras versiones.
+
+**Velocidad de adopción por segmento.** Al usar `AdoptionSpeed` como variable suplementaria, la velocidad de adopción muestra contrastes claros entre los grupos del AFM, aunque no sigue un gradiente único con los ejes activos. El **Grupo 3 (rescatistas grandes, perros)** presenta la menor proporción de anuncios sin adopción (10,4 %) y concentra sus adopciones en plazos intermedios: 71,6 % entre 8 y 90 días, con solo 18,0 % en ≤7 días; es el segmento más dinámico en adopción efectiva, no el más inmediato. En el otro extremo, **Grupo 5 (salud sin confirmar)** y **Grupo 9 (Estado 41327, perros)** reúnen las mayores proporciones de no adopción (37,2 % y 36,2 %), y el Grupo 9 tiene la menor adopción temprana (15,0 % en ≤7 días). Los **Grupos 7 (tarifa 1–50, gatos)** y **8 (gatos gratuitos, base)** lideran ligeramente la adopción temprana (26,1 % y 25,8 % en ≤7 días), seguidos por **Grupo 2 (sin nombre y sin vacunar, 25,2 %)** y **Grupo 4 (sexo mixto, sin vacunar, 24,1 %)**; estos grupos combinan tarifas bajas o nulas con una mayor presencia de gatos. **Grupo 1 (premium: tarifa alta)** mantiene un rezago intermedio (30,7 % sin adopción), mientras **Grupo 6 (rescatistas medios)** logra un bajo rezago (21,2 % sin adopción) con plazos intermedios. Los grupos con menor riqueza visual del anuncio (G5 y G9: mediana de 2 fotos y 20 etiquetas) también concentran el mayor rezago, lo que sugiere que la calidad visual acompaña —sin ser la única explicación— a la velocidad de adopción; la lectura es descriptiva y no causal.
+
+```{r}
+#| label: fig-velocidad-adopcion-grupos
+#| echo: false
+#| fig-width: 11
+#| fig-height: 7
+#| fig-cap: "Distribución de la velocidad de adopción por segmento AFM (porcentaje de anuncios dentro de cada grupo). Barras ordenadas de menor a mayor porcentaje de anuncios sin adopción."
+
+orden_adopcion <- datos_afm |>
+  dplyr::mutate(Cluster = grupos_kmeans) |>
+  dplyr::group_by(Cluster, Segmento) |>
+  dplyr::summarise(
+    sin_adopcion = 100 * mean(Adopcion == "Sin adopción"),
+    .groups = "drop"
+  ) |>
+  dplyr::arrange(sin_adopcion) |>
+  dplyr::mutate(Etiqueta = paste0("G", Cluster, " · ", Segmento))
+
+datos_plot_adopcion <- datos_afm |>
+  dplyr::mutate(Cluster = grupos_kmeans) |>
+  dplyr::count(Cluster, Segmento, Adopcion) |>
+  dplyr::group_by(Cluster, Segmento) |>
+  dplyr::mutate(Porcentaje = 100 * n / sum(n)) |>
+  dplyr::ungroup() |>
+  dplyr::mutate(
+    Etiqueta = paste0("G", Cluster, " · ", Segmento),
+    Etiqueta = factor(Etiqueta, levels = rev(orden_adopcion$Etiqueta))
+  )
+
+colores_adopcion <- c(
+  "Mismo día" = "#0f766e",
+  "1–7 días" = "#2e7d9a",
+  "8–30 días" = "#d97706",
+  "31–90 días" = "#f59e0b",
+  "Sin adopción" = "#64748b"
+)
+
+ggplot2::ggplot(
+  datos_plot_adopcion,
+  ggplot2::aes(x = Porcentaje, y = Etiqueta, fill = Adopcion)
+) +
+  ggplot2::geom_col(
+    width = 0.72,
+    position = ggplot2::position_stack(reverse = TRUE)
+  ) +
+  ggplot2::geom_text(
+    ggplot2::aes(
+      label = ifelse(Porcentaje >= 8, paste0(fmt(Porcentaje, 1), "%"), "")
+    ),
+    position = ggplot2::position_stack(vjust = 0.5, reverse = TRUE),
+    size = 2.6,
+    colour = "white"
+  ) +
+  ggplot2::scale_x_continuous(
+    limits = c(0, 100),
+    breaks = seq(0, 100, 20),
+    labels = function(x) paste0(x, "%"),
+    expand = ggplot2::expansion(mult = c(0, 0.02))
+  ) +
+  ggplot2::scale_fill_manual(
+    values = colores_adopcion,
+    breaks = levels(datos_afm$Adopcion)
+  ) +
+  ggplot2::labs(
+    x = "Porcentaje de anuncios dentro del grupo",
+    y = NULL,
+    fill = "Velocidad de adopción",
+    subtitle = "Grupos ordenados de menor a mayor porcentaje de anuncios sin adopción"
+  ) +
+  tema_u() +
+  ggplot2::theme(
+    legend.position = "bottom",
+    panel.grid.major.y = ggplot2::element_blank()
+  )
+```
 
 ```{r}
 #| label: guardar-agrupamiento-afm
