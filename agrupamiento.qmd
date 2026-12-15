@@ -25,7 +25,7 @@ En la presente sección se da a conocer la metodología de agrupamiento implemen
 
 De acuerdo con el porcentaje de inercia corregido y el criterio de Bénzecri expuesto en la sección del [ACM](acm.qmd) la clasificación se lleva a cabo reteniendo los primeros 14 ejes factoriales y la proyección sobre el plano factorial usando los 2 primeros.
 
-```{r}
+```{e{r}
 #| label: tabla-benzecri
 #| echo: true
 
@@ -33,21 +33,6 @@ De acuerdo con el porcentaje de inercia corregido y el criterio de Bénzecri exp
 # igual a cero; de la siguiente en adelante el % corregido es cero y no se
 # incluyen.
 dim_benz_max <- min(sum(eig$pct_benz > 0) + 1, nrow(eig))
-
-eig |>
-  dplyr::filter(dim <= dim_benz_max) |>
-  dplyr::transmute(
-    `Dimensión` = dim,
-    `λ` = fmt(lambda, 4),
-    `% bruto` = pct(pct_bruto, 2),
-    `λ*` = fmt(lambda_benz, 4),
-    `% corregido` = pct(pct_benz, 2),
-    `% acumulado` = pct(pct_acum_benz, 2)
-  ) |>
-  knitr::kable(
-    align = c("r", "r", "r", "r", "r", "r"),
-    caption = "Valores propios brutos y corregidos por el criterio de Benzécri"
-  )
 ```
 
 ```{r}

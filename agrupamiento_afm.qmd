@@ -39,34 +39,34 @@ Este documento segmenta los **14.442 anuncios** del AFM. Se usan las **30 dimens
 
 # 1. Base de trabajo
 
-| Indicador | Valor |
-|---|---:|
-| Anuncios | `r ent(n)` |
-| Dimensiones del AFM | `r ent(n_ejes)` |
-| Dimensiones con \(\lambda>1\) | `r ent(n_ejes_afm)` |
+| Indicador                         |                  Valor |
+|-----------------------------------|-----------------------:|
+| Anuncios                          |             `r ent(n)` |
+| Dimensiones del AFM               |        `r ent(n_ejes)` |
+| Dimensiones con (\lambda\>1)      |    `r ent(n_ejes_afm)` |
 | Inercia acumulada, 30 dimensiones | `r pct(inercia_30, 2)` |
-| Inercia acumulada, 4 dimensiones | `r pct(inercia_4, 2)` |
+| Inercia acumulada, 4 dimensiones  |  `r pct(inercia_4, 2)` |
 
 Las coordenadas ya están en la métrica del AFM: no se reescalan ni se estandarizan de nuevo. La distancia euclídea sobre esas coordenadas es la distancia estándar para agrupar individuos en el espacio factorial.
 
 # 2. Número de ejes para el agrupamiento
 
 | Criterio | Dimensiones | Inercia acumulada |
-|---|---:|---:|
+|--------------------|-------------------------:|-------------------------:|
 | Ejes retenidos para interpretar el AFM | `r ent(n_ejes_afm)` | `r pct(inercia_4, 2)` |
 | Ejes usados para agrupar | `r ent(n_ejes)` | `r pct(inercia_30, 2)` |
 
-**Decisión: usar las 30 dimensiones.** Las 4 dimensiones con \(\lambda>1\) sirven para leer los ejes, pero explican solo `r pct(inercia_4, 2)` de la inercia. Para segmentar se prioriza conservar la mayor cantidad de información: las 30 dimensiones acumulan `r pct(inercia_30, 2)`. El 11 % restante corresponde a ejes de baja inercia que el AFM no guardó y que no cambian la estructura de los grupos.
+**Decisión: usar las 30 dimensiones.** Las 4 dimensiones con (\lambda\>1) sirven para leer los ejes, pero explican solo `r pct(inercia_4, 2)` de la inercia. Para segmentar se prioriza conservar la mayor cantidad de información: las 30 dimensiones acumulan `r pct(inercia_30, 2)`. El 11 % restante corresponde a ejes de baja inercia que el AFM no guardó y que no cambian la estructura de los grupos.
 
 No se estandarizan las dimensiones una por una: eso daría el mismo peso a ejes de ruido y alteraría la distancia del AFM.
 
 # 3. Preagrupamiento
 
-| Indicador | Valor |
-|---|---:|
-| Anuncios | `r ent(n)` |
-| Pares de distancias | `r ent(n * (n - 1) / 2)` |
-| Preagrupamiento en miles de grupos | No |
+| Indicador                          |                    Valor |
+|------------------------------------|-------------------------:|
+| Anuncios                           |               `r ent(n)` |
+| Pares de distancias                | `r ent(n * (n - 1) / 2)` |
+| Preagrupamiento en miles de grupos |                       No |
 
 No se realiza un k-means de preagrupamiento. La base tiene `r ent(n)` anuncios, no millones; Ward directo sobre la matriz completa es viable. El preagrupamiento se reserva para bases mucho más grandes o para entornos con memoria insuficiente, que no es el caso.
 
@@ -156,9 +156,9 @@ p_arbol <- ggplot2::ggplot(
   )
 ```
 
-```{r}
+```{echo{r}
 #| label: fig-arbol
-#| echo: false
+#| echo: true
 #| fig-cap: "Dendrograma de Ward sobre los 14.442 anuncios en las 30 dimensiones del AFM."
 
 p_arbol
@@ -217,7 +217,7 @@ linea_corte <- ggplot2::geom_hline(
 
 ```{r}
 #| label: fig-corte
-#| echo: false
+#| echo: true
 #| layout-ncol: 2
 #| fig-cap: "Corte del árbol de Ward en el mayor salto de los índices de agregación (línea roja)."
 #| fig-subcap:
@@ -232,7 +232,7 @@ El mayor salto es **`r fmt(salto_max, 2)`**, entre los cortes que dejan `r k_sal
 
 ```{r}
 #| label: candidatos
-#| echo: false
+#| echo: true
 
 if (usar_cache_afm) {
   candidatos <- cache_afm$candidatos
@@ -280,7 +280,7 @@ La tabla confirma la decisión: `k = 10` es el corte del mayor salto. `k = 11` d
 
 ```{r}
 #| label: tamanos-ward
-#| echo: false
+#| echo: true
 
 tibble::tibble(
   Grupo = sort(unique(grupos_ward)),
@@ -447,7 +447,7 @@ La consolidación reduce la inercia intragrupo de `r fmt(inercia_ward, 2)` a `r 
 
 ```{r}
 #| label: etiquetas
-#| echo: false
+#| echo: true
 
 etiquetas_grupos <- c(
   `1`  = "Premium: tarifa alta",
@@ -484,7 +484,7 @@ caracterizacion <- FactoClass::cluster.carac(
 
 ```{r}
 #| label: fig-vtest-caracterizacion
-#| echo: false
+#| echo: true
 #| fig-width: 14
 #| fig-height: 13
 #| fig-cap: "Categorías más representativas por grupo según el valor test (Test.Value ≥ 3,29)."
@@ -549,12 +549,11 @@ ggplot2::ggplot(
   )
 ```
 
-::: {.panel-tabset}
-
+::: panel-tabset
 ```{r}
 #| label: caracterizacion-cuali
 #| results: asis
-#| echo: false
+#| echo: true
 
 for (i in seq_along(caracterizacion)) {
   tabla_grupo <- tibble::rownames_to_column(
@@ -596,7 +595,7 @@ for (i in seq_along(caracterizacion)) {
 
 ```{r}
 #| label: caracterizacion-quanti
-#| echo: false
+#| echo: true
 
 vars_quant_carac <- c(
   "Age", "Quantity", "PhotoAmt", "total_labels_0",
@@ -635,7 +634,7 @@ resumen_quant |>
 
 ```{r}
 #| label: adopcion-grupos
-#| echo: false
+#| echo: true
 
 adopcion_tab <- datos_afm |>
   dplyr::mutate(Cluster = grupos_kmeans) |>
@@ -683,7 +682,7 @@ Las diferencias cuantitativas son más suaves que las cualitativas: la edad, la 
 
 ```{r}
 #| label: metricas-particion
-#| echo: false
+#| echo: true
 
 if (usar_cache_afm) {
   sil_media <- cache_afm$sil_media
@@ -715,7 +714,7 @@ entre_pct        <- 100 * (1 - inercia_within / inercia_total_30)
 
 ```{r}
 #| label: tabla-silueta
-#| echo: false
+#| echo: true
 
 sil_tab |>
   dplyr::mutate(
@@ -733,7 +732,7 @@ La silueta media es **`r fmt(sil_media, 3)`**: los grupos se solapan y no hay fr
 
 ```{r}
 #| label: proyeccion
-#| echo: false
+#| echo: true
 #| fig-width: 14
 #| fig-height: 14
 #| warning: false
@@ -963,7 +962,7 @@ La proyección confirma la lectura: los grupos se ordenan por bloques, pero se s
 
 ```{r}
 #| label: resumen-ejecutivo
-#| echo: false
+#| echo: true
 
 perfil_accion <- tibble::tibble(
   Cluster = 1:10,
@@ -1036,7 +1035,7 @@ resumen |>
 
 ```{r}
 #| label: fig-velocidad-adopcion-grupos
-#| echo: false
+#| echo: true
 #| fig-width: 11
 #| fig-height: 7
 #| fig-cap: "Distribución de la velocidad de adopción por segmento AFM (porcentaje de anuncios dentro de cada grupo). Barras ordenadas de menor a mayor porcentaje de anuncios sin adopción."
@@ -1112,7 +1111,7 @@ ggplot2::ggplot(
 ```{r}
 #| label: guardar-agrupamiento-afm
 #| include: false
-#| echo: false
+#| echo: true
 
 asignaciones <- tibble::tibble(
   PetID = rownames(coord),

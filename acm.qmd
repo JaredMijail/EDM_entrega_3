@@ -46,7 +46,7 @@ Con $p$ variables activas y $J$ categorías activas, la inercia total del ACM es
 
 ```{r}
 #| label: auditoria
-#| echo: false
+#| echo: true
 
 faltantes <- tibble::tibble(
   Variable = c("total_labels", "total_faces", "total_colors",
@@ -368,7 +368,7 @@ na_cols[na_cols > 0]
 
 ```{r}
 #| label: variables
-#| echo: false
+#| echo: true
 
 vars_activas <- c(
   "Type", "Nombre", "Breed1", "Breed2", "Gender",
@@ -399,7 +399,7 @@ stopifnot(
 
 ```{r}
 #| label: verificacion-frecuencias
-#| echo: false
+#| echo: true
 
 freq_cat <- datos_acm |>
   dplyr::select(dplyr::all_of(vars_activas)) |>
@@ -449,7 +449,7 @@ Todas las categorías activas sustantivas superan el 5 % de los anuncios; solo s
 
 ```{r}
 #| label: dimensiones
-#| echo: false
+#| echo: true
 
 p <- length(vars_activas)
 J <- sum(purrr::map_int(datos_mca[vars_activas], nlevels))
@@ -503,7 +503,7 @@ res_mca <- FactoMineR::MCA(
 
 ```{r}
 #| label: eig
-#| echo: false
+#| echo: true
 
 eig <- as.data.frame(res_mca$eig)
 names(eig) <- c("lambda", "pct_bruto", "pct_acum_bruto")
@@ -527,7 +527,7 @@ k80_txt <- if (length(k80) > 0) {
 
 ```{r}
 #| label: fig-sedimentacion
-#| echo: false
+#| echo: true
 #| fig-cap: "Valores propios del ACM. La línea roja marca la inercia media 100/p."
 
 factoextra::fviz_eig(
@@ -552,7 +552,7 @@ La primera dimensión concentra la mayor inercia, pero el porcentaje bruto debe 
 
 ```{r}
 #| label: contribuciones
-#| echo: false
+#| echo: true
 
 categorias_activas <- unlist(
   lapply(datos_mca_etiquetada[vars_activas], levels),
@@ -597,7 +597,7 @@ tab_contrib |>
 
 ```{r}
 #| label: fig-contrib
-#| echo: false
+#| echo: true
 #| fig-cap: "Categorías activas con mayor contribución al primer plano factorial."
 
 nombres_top <- unique(c(
@@ -626,7 +626,7 @@ El cuarto eje, que completa las dimensiones retenidas por el criterio de Benzéc
 
 ```{r}
 #| label: fig-individuos
-#| echo: false
+#| echo: true
 #| fig-cap: "Anuncios en el primer plano factorial del ACM."
 
 factoextra::fviz_mca_ind(
@@ -652,7 +652,7 @@ donde $F_k(i)$ es la coordenada de la categoría sobre el eje $k$ y $d^2(i, G)$ 
 
 ```{r}
 #| label: cos2
-#| echo: false
+#| echo: true
 
 # Dimensiones seleccionadas: las 4 con las que el acumulado corregido de
 # Benzécri supera el 80 % (sección 6).
@@ -686,7 +686,7 @@ top_cos2 |>
 
 ```{r}
 #| label: fig-cos2
-#| echo: false
+#| echo: true
 #| fig-cap: "Coseno cuadrado de las 15 categorías mejor representadas, descompuesto por dimensión."
 
 d_cos2 <- top_cos2 |>
@@ -758,7 +758,7 @@ Los porcentajes corregidos se calculan como $\tau_k = 100\,\lambda_k^{*} / \sum_
 
 ```{r}
 #| label: tabla-benzecri
-#| echo: false
+#| echo: true
 
 # Se muestran las dimensiones con % corregido > 0 y la primera con % corregido
 # igual a cero; de la siguiente en adelante el % corregido es cero y no se
@@ -785,7 +785,7 @@ Se muestran las dimensiones con porcentaje corregido mayor que cero y la primera
 
 ```{r}
 #| label: fig-benzecri
-#| echo: false
+#| echo: true
 #| fig-cap: "Comparación entre el porcentaje bruto y el porcentaje corregido por Benzécri."
 
 d_benz <- eig |>
@@ -822,7 +822,7 @@ ggplot2::ggplot(
 
 ```{r}
 #| label: fig-sup
-#| echo: false
+#| echo: true
 #| fig-cap: "AdoptionSpeed proyectada como variable suplementaria."
 
 sup_adopcion <- as.data.frame(res_mca$quali.sup$coord)

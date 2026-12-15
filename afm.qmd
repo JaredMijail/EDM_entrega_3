@@ -76,7 +76,7 @@ Esta eliminación no es aleatoria. Los anuncios excluidos son mayoritariamente g
 
 ```{r}
 #| label: comparacion-casos
-#| echo: false
+#| echo: true
 
 datos_excluidos <- datos_raw |>
   dplyr::filter(is.na(sentiment_score) | is.na(sentiment_magnitude))
@@ -132,7 +132,7 @@ Los 551 excluidos son 91,65 % gatos: la tasa de faltante es 7,36 % en gatos y 0,
 
 ```{r}
 #| label: auditoria-categorias
-#| echo: false
+#| echo: true
 
 vars_cuali_audit <- c(
   "Type", "Name", "Breed1", "Breed2", "Gender", "Color1", "Color2",
@@ -187,7 +187,7 @@ Las decisiones de agrupación son:
 
 ```{r}
 #| label: auditoria-cuantitativas
-#| echo: false
+#| echo: true
 
 asimetria <- function(x) {
   x <- x[!is.na(x)]
@@ -234,7 +234,7 @@ La transformación `log1p` reduce la influencia de los valores extremos sin elim
 
 ```{r}
 #| label: auditoria-redundancia
-#| echo: false
+#| echo: true
 
 pares <- tibble::tibble(
   Par = c(
@@ -450,7 +450,7 @@ datos_afm <- datos_afm |>
 
 ```{r}
 #| label: variables
-#| echo: false
+#| echo: true
 
 vars_perfil <- c(
   "Type", "Raza_principal", "Segunda_raza", "Sexo",
@@ -499,7 +499,7 @@ stopifnot(
 
 ```{r}
 #| label: verificacion-frecuencias
-#| echo: false
+#| echo: true
 
 vars_activas_quali <- vars_activas[
   purrr::map_lgl(datos_mfa[vars_activas], is.factor)
@@ -549,7 +549,7 @@ Todas las categorías activas cualitativas superan el 5 %. Las más ajustadas so
 
 ```{r}
 #| label: dimensiones
-#| echo: false
+#| echo: true
 
 K <- length(bloques) - 2L
 J <- sum(purrr::map_int(datos_mfa[vars_activas_quali], nlevels))
@@ -616,7 +616,7 @@ El objeto `res_mfa` contiene las coordenadas de los anuncios, las variables y la
 
 ```{r}
 #| label: eig
-#| echo: false
+#| echo: true
 
 eig <- as.data.frame(res_mfa$eig)
 names(eig) <- c("lambda", "pct_bruto", "pct_acum_bruto")
@@ -650,7 +650,7 @@ k80_txt <- if (length(k80) > 0) {
 
 ```{r}
 #| label: fig-sedimentacion
-#| echo: false
+#| echo: true
 #| fig-cap: "Valores propios del AFM. La línea roja marca el porcentaje correspondiente a λ = 1."
 
 factoextra::fviz_eig(
@@ -677,7 +677,7 @@ En este AFM, la inercia total de la tabla ponderada es `r fmt(inercia_total, 2)`
 
 ```{r}
 #| label: tabla-benzecri
-#| echo: false
+#| echo: true
 
 dim_benz_max <- min(sum(eig$pct_benz > 0) + 1, nrow(eig))
 
@@ -714,7 +714,7 @@ es análoga a la de Benzécri en el ACM y se usa como control: el acumulado corr
 
 ```{r}
 #| label: contribuciones-grupos
-#| echo: false
+#| echo: true
 
 gcont <- as.data.frame(res_mfa$group$contrib)
 names(gcont) <- sub("^Dim\\s+", "Dim.", names(gcont))
@@ -739,7 +739,7 @@ top_grupo_txt <- function(k) {
 
 ```{r}
 #| label: tabla-grupos
-#| echo: false
+#| echo: true
 
 gcont_act |>
   dplyr::select(
@@ -757,7 +757,7 @@ gcont_act |>
 
 ```{r}
 #| label: fig-grupos
-#| echo: false
+#| echo: true
 #| fig-cap: "Contribución de los bloques activos a los dos primeros ejes."
 
 d_gcont <- gcont_act |>
@@ -800,7 +800,7 @@ En clave interpretativa, Dim 1 combina **Edad y composición (40,5 %), Perfil de
 
 ```{r}
 #| label: contribuciones-vars
-#| echo: false
+#| echo: true
 
 contrib_quanti <- as.data.frame(res_mfa$quanti.var$contrib)
 names(contrib_quanti) <- sub("^Dim\\s+", "Dim.", names(contrib_quanti))
@@ -866,7 +866,7 @@ tab_contrib |>
 
 ```{r}
 #| label: fig-contrib
-#| echo: false
+#| echo: true
 #| layout-ncol: 2
 #| fig-cap: "Variables y categorías con mayor contribución a los dos primeros ejes."
 #| fig-subcap:
@@ -904,7 +904,7 @@ Dim 3 está dominado por el **volumen del rescatista**: `>50` anuncios queda del
 
 ```{r}
 #| label: fig-cuantitativas
-#| echo: false
+#| echo: true
 #| fig-cap: "Variables cuantitativas activas en el primer plano factorial."
 
 coord_q <- if (!is.null(res_mfa$quanti.var$cor)) {
@@ -954,7 +954,7 @@ En el círculo, las cuantitativas de contenido (`Intensidad_log`, `Longitud_log`
 
 ```{r}
 #| label: cos2
-#| echo: false
+#| echo: true
 
 cos2_quanti <- as.data.frame(res_mfa$quanti.var$cos2)
 names(cos2_quanti) <- sub("^Dim\\s+", "Dim.", names(cos2_quanti))
@@ -991,7 +991,7 @@ top_cos2 |>
 
 ```{r}
 #| label: fig-cos2
-#| echo: false
+#| echo: true
 #| fig-cap: "Coseno cuadrado de las 15 variables o categorías mejor representadas, descompuesto por dimensión."
 
 d_cos2 <- top_cos2 |>
@@ -1041,7 +1041,7 @@ De las `r nrow(cos2)` variables y categorías activas, `r sum(cos2$cos2_acum >= 
 
 ```{r}
 #| label: fig-individuos
-#| echo: false
+#| echo: true
 #| fig-cap: "Anuncios en el primer plano factorial del AFM."
 
 d_ind <- as.data.frame(res_mfa$ind$coord[, 1:2])
@@ -1065,7 +1065,7 @@ La concentración cerca del origen indica perfiles cercanos al promedio; las pos
 
 ```{r}
 #| label: fig-ejes-parciales
-#| echo: false
+#| echo: true
 #| fig-cap: "Primer eje parcial de cada bloque activo proyectado sobre el primer plano común."
 
 pa <- as.data.frame(res_mfa$partial.axes$coord)
@@ -1115,7 +1115,7 @@ En los datos, el primer eje de **Edad y composición** se alinea con Dim 1 (0,87
 
 ```{r}
 #| label: fig-sup
-#| echo: false
+#| echo: true
 #| fig-cap: "AdoptionSpeed proyectada como variable suplementaria."
 
 sup_adopcion <- if (!is.null(res_mfa$quali.var.sup)) {
@@ -1149,7 +1149,7 @@ ggplot2::ggplot(
 
 ```{r}
 #| label: tabla-sup
-#| echo: false
+#| echo: true
 
 sup_quanti <- if (!is.null(res_mfa$quanti.var.sup)) {
   as.data.frame(res_mfa$quanti.var.sup$coord)
@@ -1180,14 +1180,14 @@ En cambio, `Colores_log` y `Palabras_log` se proyectan claramente sobre Dim 2 (0
 
 # 11. Conclusiones
 
-**Estructura general.** El AFM sobre `r ent(nrow(datos_mfa))` anuncios y 6 bloques activos retiene 4 ejes con $\lambda>1$. El primer eje concentra `r pct(eig$pct_benz[1], 1)` de la inercia corregida y el segundo `r pct(eig$pct_benz[2], 1)`; entre ambos suman `r pct(eig$pct_benz[1] + eig$pct_benz[2], 1)`, de modo que la estructura dominante combina etapa de vida y cuidado con riqueza informativa del anuncio. Los ejes 3 y 4 aportan `r pct(eig$pct_benz[3], 1)` y `r pct(eig$pct_benz[4], 1)`; el cuarto apenas supera el umbral ($\lambda = `r fmt(eig$lambda[4], 2)`$), por lo que se interpreta como un matiz del perfil y no como una dimensión fuerte.
+**Estructura general.** El AFM sobre `r ent(nrow(datos_mfa))` anuncios y 6 bloques activos retiene 4 ejes con $\lambda>1$. El primer eje concentra `r pct(eig$pct_benz[1], 1)` de la inercia corregida y el segundo `r pct(eig$pct_benz[2], 1)`; entre ambos suman `r pct(eig$pct_benz[1] + eig$pct_benz[2], 1)`, de modo que la estructura dominante combina etapa de vida y cuidado con riqueza informativa del anuncio. Los ejes 3 y 4 aportan `r pct(eig$pct_benz[3], 1)` y `r pct(eig$pct_benz[4], 1)`; el cuarto apenas supera el umbral ($\lambda = `r fmt(eig$lambda\[4\], 2)\`\$), por lo que se interpreta como un matiz del perfil y no como una dimensión fuerte.
 
 **Los cuatro primeros ejes.**
 
 - **Dim 1 — Etapa de vida y cuidado sanitario.** El lado negativo agrupa animales adultos, esterilizados, vacunados y desparasitados, con mayor presencia de tarifa alta; el positivo, camadas jóvenes, de mayor cantidad, sexo mixto, sin nombre y con vacunación o desparasitación pendientes. Es el eje más fuerte y sugiere que edad, tamaño de la camada y estado sanitario se asocian formando dos perfiles: animales ya cuidados frente a camadas jóvenes por atender. Al ordenar los anuncios por este eje, la edad media cae y la proporción de gatos aumenta, lo que refuerza la lectura de ciclo de vida y tipo de animal.
 - **Dim 2 — Riqueza informativa del anuncio.** Se opone un anuncio con relato largo, mayor intensidad de sentimiento, más fotos y más etiquetas a uno breve, con pocas imágenes, sin nombre y con estado sanitario incierto. Texto e Imagen aportan 68,6 % del eje. La polaridad del sentimiento no explica este eje: lo que distingue es la cantidad y densidad de información, no que el tono sea positivo o negativo.
 - **Dim 3 — Volumen del rescatista y origen de los animales.** El lado negativo reúne rescatistas de gran volumen (\>50 anuncios), perros, animales jóvenes y mayor presencia de adopciones rápidas; el positivo, publicaciones individuales o de bajo volumen (1 anuncio), gatos, animales de mayor edad y salud incierta. Es un eje de gestión del anuncio más que de atributos del animal, y muestra que el origen (rescatista masivo frente a publicador individual) segmenta fuertemente los perfiles.
-- **Dim 4 — Tipo de animal y matiz del perfil.** Es el eje más débil ($\lambda = `r fmt(eig$lambda[4], 2)`$; `r pct(eig$pct_benz[4], 1)` de inercia corregida). Separa gatos y raza 266 del lado negativo frente a perros, raza 307, mayor cantidad y rescatistas de gran volumen del lado positivo, con salud incierta en este último extremo. Aunque la dirección es interpretable, su baja inercia corregida y sus cos² modestos aconsejan leerlo como una variante secundaria de los ejes 1 y 3, no como una dimensión principal.
+- **Dim 4 — Tipo de animal y matiz del perfil.** Es el eje más débil ($\lambda = `r fmt(eig$lambda\[4\], 2)`$;`r pct(eig\$pct_benz\[4\], 1)\` de inercia corregida). Separa gatos y raza 266 del lado negativo frente a perros, raza 307, mayor cantidad y rescatistas de gran volumen del lado positivo, con salud incierta en este último extremo. Aunque la dirección es interpretable, su baja inercia corregida y sus cos² modestos aconsejan leerlo como una variante secundaria de los ejes 1 y 3, no como una dimensión principal.
 
 **Qué tan bien resume el AFM.** De `r nrow(cos2)` variables y categorías activas, `r sum(cos2$cos2_acum >= 0.5)` tienen cos² acumulado de al menos 0,5 y el promedio es `r fmt(mean(cos2$cos2_acum), 3)`. La mejor representación está en salud, sexo, tipo de animal, edad y volumen del rescatista (`Vacunado: No` 0,835; `Sexo: Mixto` 0,831; `Type` 0,778; `Esterilizado: No` 0,747; `Edad_log` 0,684; `Volumen_rescatista: >50` 0,670). En cambio, la polaridad del sentimiento (0,053), el pelaje, el segundo color, varias tarifas y algunos estados tienen cos² muy bajos: el AFM describe bien el perfil sanitario-demográfico y la gestión del anuncio, pero no las diferencias de tono emocional ni todos los atributos de apariencia. Esto es coherente con que el bloque Redundantes se alinee con Dim 2 (0,85): `Colores_log` y `Palabras_log` repiten información de Imagen y Texto.
 
@@ -1196,7 +1196,7 @@ En cambio, `Colores_log` y `Palabras_log` se proyectan claramente sobre Dim 2 (0
 ```{r}
 #| label: guardar-afm
 #| include: false
-#| echo: false
+#| echo: true
 
 # Se guarda una versión compacta del ajuste: coordenadas, contribuciones,
 # valores propios y datos recodificados. Se omiten los análisis separados por
