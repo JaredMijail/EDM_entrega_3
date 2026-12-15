@@ -24,8 +24,6 @@ website:
         text: AFM
       - href: agrupamiento_afm.qmd
         text: Segmentación AFM
-      - href: about.qmd
-        text: Acerca de
   page-footer:
     left: "Universidad Nacional de Colombia"
     center: "EDM — Estadística Descriptiva Multivariada"
