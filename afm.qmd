@@ -176,7 +176,7 @@ Las decisiones de agrupación son:
 - `Color2`: Dorado (4,74 %) se fusiona con Amarillo (5,80 %) en `Amarillo o dorado` (6 categorías).
 - `Color3`: Dorado (1,17 %), Amarillo (1,32 %), Crema (2,78 %) y Gris (2,52 %) se agrupan en `Otros colores` (3 categorías).
 - `MaturitySize`: `XLarge` (0,22 %) se fusiona con `Large`.
-- `Fee`: 51–150 (4,72 %) y >150 (4,46 %) se fusionan en `>50`.
+- `Fee`: 51–150 (4,72 %) y \>150 (4,46 %) se fusionan en `>50`.
 - `Health`: `SeriousInjury` (0,23 %) y `MinorInjury` (3,21 %) suman 3,44 %, por debajo del 5 %; la variable se excluye.
 - `VideoAmt`: solo 3,83 % de los anuncios tiene video; se excluye por casi constante.
 - `total_faces`: solo 3,49 % de los anuncios tiene rostros detectados; se excluye por casi constante y redundante.
@@ -287,8 +287,8 @@ pares |>
 
 La siguiente tabla define los bloques. Cada bloque es homogéneo (solo cualitativas o solo cuantitativas), que es la condición que exige el AFM.
 
-| # | Bloque | Tipo | Variables activas | Sentido |
-|---|---|---|---|---|
+| \# | Bloque | Tipo | Variables activas | Sentido |
+|---------------|---------------|---------------|---------------|---------------|
 | 1 | Perfil del animal | Cualitativo | Especie, raza principal, segunda raza, sexo, tamaño maduro, pelaje y tres colores | Quién es el animal y cómo se ve |
 | 2 | Edad y composición | Cuantitativo | Edad y cantidad de animales | Edad y tamaño del grupo |
 | 3 | Salud | Cualitativo | Vacunación, desparasitación y esterilización | Estado sanitario declarado |
@@ -301,7 +301,7 @@ La siguiente tabla define los bloques. Cada bloque es homogéneo (solo cualitati
 ## 3.1 Variables suplementarias
 
 | Variable | Tipo | Por qué se deja como suplementaria |
-|---|---|---|
+|------------------------|------------------------|------------------------|
 | `AdoptionSpeed` | Cualitativa | Es la variable respuesta. Si fuera activa, los ejes se construirían con aquello que se quiere explicar. Proyectada, permite leer qué perfiles se asocian con adopción rápida o lenta sin circularidad. |
 | `total_colors` | Cuantitativa | Correlación 0,996 con `PhotoAmt` y 0,988 con `total_labels`. Es un tercer indicador del mismo constructo visual; activa daría peso triple al bloque Imagen. Proyectada, verifica que el eje de Imagen la recoge. |
 | `desc_word_count` | Cuantitativa | Correlación 0,991 con `desc_char_len`. Mide la misma extensión del relato; activa duplicaría el bloque Texto. Proyectada, verifica que el eje de Texto la recoge. |
@@ -311,7 +311,7 @@ Las tres se proyectan después del ajuste. No modifican los valores propios ni l
 ## 3.2 Variables excluidas
 
 | Variable | Motivo |
-|---|---|
+|------------------------------------|------------------------------------|
 | `PetID` | Identificador único; no tiene contenido semántico. |
 | `Description` | Texto libre con 14.032 valores distintos; su información queda en longitud y sentimiento. |
 | `RescuerID` | 5.595 niveles; se reemplaza por `Volumen_rescatista`. |
@@ -708,7 +708,7 @@ $$
 \lambda_k^{*} = 0 \quad \text{en otro caso}
 $$
 
-es análoga a la de Benzécri en el ACM y se usa como control: el acumulado corregido alcanza el 80 % en `r k80_txt`. En esta aplicación se retienen **`r n_ejes` ejes** por el criterio \(\lambda>1\). La corrección no cambia las coordenadas ni la interpretación: cambia la escala con la que se juzga cuánta estructura contienen.
+es análoga a la de Benzécri en el ACM y se usa como control: el acumulado corregido alcanza el 80 % en `r k80_txt`. En esta aplicación se retienen **`r n_ejes` ejes** por el criterio (\lambda\>1). La corrección no cambia las coordenadas ni la interpretación: cambia la escala con la que se juzga cuánta estructura contienen.
 
 # 7. Contribuciones por bloque
 
@@ -1186,7 +1186,7 @@ En cambio, `Colores_log` y `Palabras_log` se proyectan claramente sobre Dim 2 (0
 
 - **Dim 1 — Etapa de vida y cuidado sanitario.** El lado negativo agrupa animales adultos, esterilizados, vacunados y desparasitados, con mayor presencia de tarifa alta; el positivo, camadas jóvenes, de mayor cantidad, sexo mixto, sin nombre y con vacunación o desparasitación pendientes. Es el eje más fuerte y sugiere que edad, tamaño de la camada y estado sanitario se asocian formando dos perfiles: animales ya cuidados frente a camadas jóvenes por atender. Al ordenar los anuncios por este eje, la edad media cae y la proporción de gatos aumenta, lo que refuerza la lectura de ciclo de vida y tipo de animal.
 - **Dim 2 — Riqueza informativa del anuncio.** Se opone un anuncio con relato largo, mayor intensidad de sentimiento, más fotos y más etiquetas a uno breve, con pocas imágenes, sin nombre y con estado sanitario incierto. Texto e Imagen aportan 68,6 % del eje. La polaridad del sentimiento no explica este eje: lo que distingue es la cantidad y densidad de información, no que el tono sea positivo o negativo.
-- **Dim 3 — Volumen del rescatista y origen de los animales.** El lado negativo reúne rescatistas de gran volumen (>50 anuncios), perros, animales jóvenes y mayor presencia de adopciones rápidas; el positivo, publicaciones individuales o de bajo volumen (1 anuncio), gatos, animales de mayor edad y salud incierta. Es un eje de gestión del anuncio más que de atributos del animal, y muestra que el origen (rescatista masivo frente a publicador individual) segmenta fuertemente los perfiles.
+- **Dim 3 — Volumen del rescatista y origen de los animales.** El lado negativo reúne rescatistas de gran volumen (\>50 anuncios), perros, animales jóvenes y mayor presencia de adopciones rápidas; el positivo, publicaciones individuales o de bajo volumen (1 anuncio), gatos, animales de mayor edad y salud incierta. Es un eje de gestión del anuncio más que de atributos del animal, y muestra que el origen (rescatista masivo frente a publicador individual) segmenta fuertemente los perfiles.
 - **Dim 4 — Tipo de animal y matiz del perfil.** Es el eje más débil ($\lambda = `r fmt(eig$lambda[4], 2)`$; `r pct(eig$pct_benz[4], 1)` de inercia corregida). Separa gatos y raza 266 del lado negativo frente a perros, raza 307, mayor cantidad y rescatistas de gran volumen del lado positivo, con salud incierta en este último extremo. Aunque la dirección es interpretable, su baja inercia corregida y sus cos² modestos aconsejan leerlo como una variante secundaria de los ejes 1 y 3, no como una dimensión principal.
 
 **Qué tan bien resume el AFM.** De `r nrow(cos2)` variables y categorías activas, `r sum(cos2$cos2_acum >= 0.5)` tienen cos² acumulado de al menos 0,5 y el promedio es `r fmt(mean(cos2$cos2_acum), 3)`. La mejor representación está en salud, sexo, tipo de animal, edad y volumen del rescatista (`Vacunado: No` 0,835; `Sexo: Mixto` 0,831; `Type` 0,778; `Esterilizado: No` 0,747; `Edad_log` 0,684; `Volumen_rescatista: >50` 0,670). En cambio, la polaridad del sentimiento (0,053), el pelaje, el segundo color, varias tarifas y algunos estados tienen cos² muy bajos: el AFM describe bien el perfil sanitario-demográfico y la gestión del anuncio, pero no las diferencias de tono emocional ni todos los atributos de apariencia. Esto es coherente con que el bloque Redundantes se alinee con Dim 2 (0,85): `Colores_log` y `Palabras_log` repiten información de Imagen y Texto.

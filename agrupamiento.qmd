@@ -21,7 +21,70 @@ eig             <- acm_resultados$eig
 rm(acm_resultados)
 ```
 
-En la presente sección se da a conocer la metodología de agrupamiento implementada para conocer las posibles estructuras de asociación entre los anuncios de la plataforma PetFinder según sus variables cualitativas y cuantitativas. De acuerdo con el porcentaje de inercia corregido y el criterio de Bénzecri expuesto en la sección del [ACM](acm.qmd) la clasificación se lleva a cabo reteniendo los primeros 14 ejes factoriales y la proyección sobre el plano factorial usando los 2 primeros. Se aplica una estrategia de clasiicación combinando el método de Ward y la consolidación con K-means, los cuales se explicarán a continuación.
+En la presente sección se da a conocer la metodología de agrupamiento implementada para conocer las posibles estructuras de asociación entre los anuncios de la plataforma PetFinder según sus variables cualitativas y cuantitativas. 
+
+De acuerdo con el porcentaje de inercia corregido y el criterio de Bénzecri expuesto en la sección del [ACM](acm.qmd) la clasificación se lleva a cabo reteniendo los primeros 14 ejes factoriales y la proyección sobre el plano factorial usando los 2 primeros. 
+
+```{r}
+#| label: tabla-benzecri
+#| echo: false
+#| include: false
+
+# Se muestran las dimensiones con % corregido > 0 y la primera con % corregido
+# igual a cero; de la siguiente en adelante el % corregido es cero y no se
+# incluyen.
+dim_benz_max <- min(sum(eig$pct_benz > 0) + 1, nrow(eig))
+
+eig |>
+  dplyr::filter(dim <= dim_benz_max) |>
+  dplyr::transmute(
+    `Dimensión` = dim,
+    `λ` = fmt(lambda, 4),
+    `% bruto` = pct(pct_bruto, 2),
+    `λ*` = fmt(lambda_benz, 4),
+    `% corregido` = pct(pct_benz, 2),
+    `% acumulado` = pct(pct_acum_benz, 2)
+  ) |>
+  knitr::kable(
+    align = c("r", "r", "r", "r", "r", "r"),
+    caption = "Valores propios brutos y corregidos por el criterio de Benzécri"
+  )
+```
+
+```{r}
+#| label: fig-benzecri
+#| echo: false
+#| fig-cap: "Comparación entre el porcentaje bruto y el porcentaje corregido por Benzécri."
+
+d_benz <- eig |>
+  dplyr::filter(dim <= dim_benz_max) |>
+  dplyr::select(
+    dim,
+    `% bruto` = pct_bruto,
+    `Benzécri` = pct_benz
+  ) |>
+  tidyr::pivot_longer(-dim, names_to = "Medida", values_to = "Porcentaje")
+
+ggplot2::ggplot(
+  d_benz,
+  ggplot2::aes(x = factor(dim), y = Porcentaje, fill = Medida)
+) +
+  ggplot2::geom_col(
+    position = ggplot2::position_dodge(width = 0.75),
+    width = 0.68
+  ) +
+  ggplot2::scale_fill_manual(
+    values = c(`% bruto` = "#2e7d9a", `Benzécri` = "#d97706")
+  ) +
+  ggplot2::labs(
+    title = "Inercia bruta e inercia corregida",
+    subtitle = "Solo las dimensiones con λ > 1/p reciben inercia corregida",
+    x = "Dimensión", y = "Porcentaje de inercia", fill = NULL
+  ) +
+  tema_u()
+```
+
+Se aplica una estrategia de clasiicación combinando el método de Ward y la consolidación con K-means, los cuales se explicarán a continuación.
 
 ## 1. Selección del número de ejes factoriales
 

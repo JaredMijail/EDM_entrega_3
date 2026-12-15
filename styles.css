@@ -169,3 +169,18 @@ body:has(.edm-landing) .quarto-title .title {
     grid-template-columns: 1fr;
   }
 }
+
+@media print {
+  /* Muestra el contenido de TODAS las pestañas ocultas */
+  .tab-content > .tab-pane {
+    display: block !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    margin-bottom: 1.5rem;
+  }
+
+  /* Oculta la barra superior de botones de las pestañas para evitar redundancia */
+  .nav-tabs {
+    display: none !important;
+  }
+}
