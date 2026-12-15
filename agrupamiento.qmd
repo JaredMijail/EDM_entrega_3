@@ -115,18 +115,29 @@ y mide la pérdida de inercia interclase que ocasiona fusionarlos. Entre dos anu
 #| echo: true
 #| code-fold: true
 
-n <- nrow(coord)
-W_anuncios <- (dist(coord)^2) / (2 * n)
+# Para reducir el uso de memoria se carga el árbol de Ward precalculado si
+# existe; si no, se calcula con stats::hclust sobre las distancias de Ward.
+ruta_cache_acm <- here::here("data", "agrupamiento_acm_hcl.rds")
+if (file.exists(ruta_cache_acm)) {
+  hcl_anuncios <- readRDS(ruta_cache_acm)
+} else {
+  n <- nrow(coord)
+  W_anuncios <- (dist(coord)^2) / (2 * n)
+  hcl_anuncios <- stats::hclust(
+    W_anuncios, method = "ward.D", members = rep(1 / n, n)
+  )
+  rm(W_anuncios)
+}
 ```
 
-El árbol se construye con la función `ward.cluster()` de `FactoClass`, aplicada a las distancias euclídeas entre los anuncios. La altura de cada fusión es el índice de agregación de Ward.
+El árbol se construye con el método de Ward, equivalente a `FactoClass::ward.cluster()` con pesos uniformes, pero usando `stats::hclust` directamente para no materializar la matriz completa de distancias. La altura de cada fusión es el índice de agregación de Ward.
 
 ```{r}
 #| label: arbol
 #| echo: true
 #| code-fold: true
 
-hcl_anuncios <- FactoClass::ward.cluster(dista = dist(coord), h.clust = 1)
+# hcl_anuncios ya fue cargado o calculado en el bloque anterior.
 
 # Segmentos del dendrograma a partir de la matriz de fusiones (merge), las
 # alturas (height) y el orden de las hojas (order) del objeto hclust. Cada

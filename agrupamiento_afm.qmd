@@ -85,17 +85,28 @@ Entre dos anuncios con peso uniforme $1/n$ se reduce a $d^2(i,i')/(2n)$. Se apli
 #| echo: true
 #| code-fold: true
 
-d_anuncios <- dist(coord)
+# Para reducir el uso de memoria se usa un caché con el árbol y las métricas
+# pesadas; si no existe, se calculan desde las distancias completas.
+ruta_cache_afm <- here::here("data", "agrupamiento_afm_cache.rds")
+usar_cache_afm <- file.exists(ruta_cache_afm)
 
-# hclust con Ward.D2 devuelve el índice de agregación en su escala original.
-# FactoClass normaliza las alturas; por eso se usa hclust para identificar el
-# salto del corte y FactoClass::cluster.carac para la caracterización.
-hcl_anuncios <- hclust(d_anuncios, method = "ward.D2")
+if (usar_cache_afm) {
+  cache_afm <- readRDS(ruta_cache_afm)
+  hcl_anuncios <- cache_afm$hcl_anuncios
+  coph <- cache_afm$coph
+} else {
+  d_anuncios <- dist(coord)
 
-coph <- stats::cor(
-  as.vector(d_anuncios),
-  as.vector(stats::cophenetic(hcl_anuncios))
-)
+  # hclust con Ward.D2 devuelve el índice de agregación en su escala original.
+  # FactoClass normaliza las alturas; por eso se usa hclust para identificar el
+  # salto del corte y FactoClass::cluster.carac para la caracterización.
+  hcl_anuncios <- hclust(d_anuncios, method = "ward.D2")
+
+  coph <- stats::cor(
+    as.vector(d_anuncios),
+    as.vector(stats::cophenetic(hcl_anuncios))
+  )
+}
 ```
 
 La correlación cofenética es **`r fmt(coph, 3)`**. Ward reproduce aproximadamente la mitad de la estructura de distancias: el dendrograma es una simplificación útil, no una representación exacta de todas las distancias entre anuncios.
@@ -223,23 +234,27 @@ El mayor salto es **`r fmt(salto_max, 2)`**, entre los cortes que dejan `r k_sal
 #| label: candidatos
 #| echo: false
 
-k_candidatos <- 9:12
+if (usar_cache_afm) {
+  candidatos <- cache_afm$candidatos
+} else {
+  k_candidatos <- 9:12
 
-candidatos <- purrr::map_dfr(k_candidatos, function(k) {
-  g <- cutree(hcl_anuncios, k = k)
-  inercia <- sum(vapply(sort(unique(g)), function(z) {
-    X <- coord[g == z, , drop = FALSE]
-    sum(sweep(X, 2, colMeans(X))^2)
-  }, numeric(1)))
-  sil <- cluster::silhouette(g, d_anuncios)
-  tibble::tibble(
-    k = k,
-    `Tamaño mínimo` = min(table(g)),
-    `Tamaño máximo` = max(table(g)),
-    `Inercia intragrupo` = inercia,
-    `Silueta media` = mean(sil[, 3])
-  )
-})
+  candidatos <- purrr::map_dfr(k_candidatos, function(k) {
+    g <- cutree(hcl_anuncios, k = k)
+    inercia <- sum(vapply(sort(unique(g)), function(z) {
+      X <- coord[g == z, , drop = FALSE]
+      sum(sweep(X, 2, colMeans(X))^2)
+    }, numeric(1)))
+    sil <- cluster::silhouette(g, d_anuncios)
+    tibble::tibble(
+      k = k,
+      `Tamaño mínimo` = min(table(g)),
+      `Tamaño máximo` = max(table(g)),
+      `Inercia intragrupo` = inercia,
+      `Silueta media` = mean(sil[, 3])
+    )
+  })
+}
 
 sil_10 <- candidatos[["Silueta media"]][candidatos$k == 10]
 sil_11 <- candidatos[["Silueta media"]][candidatos$k == 11]
@@ -670,23 +685,28 @@ Las diferencias cuantitativas son más suaves que las cualitativas: la edad, la 
 #| label: metricas-particion
 #| echo: false
 
-sil <- cluster::silhouette(grupos_kmeans, d_anuncios)
-sil_media <- mean(sil[, 3])
+if (usar_cache_afm) {
+  sil_media <- cache_afm$sil_media
+  sil_tab <- cache_afm$sil_tab
+} else {
+  sil <- cluster::silhouette(grupos_kmeans, d_anuncios)
+  sil_media <- mean(sil[, 3])
 
-sil_tab <- tibble::tibble(
-  Cluster = as.integer(sil[, 1]),
-  Silueta = sil[, 3]
-) |>
-  dplyr::group_by(Cluster) |>
-  dplyr::summarise(
-    n = dplyr::n(),
-    Silueta = mean(Silueta),
-    .groups = "drop"
+  sil_tab <- tibble::tibble(
+    Cluster = as.integer(sil[, 1]),
+    Silueta = sil[, 3]
   ) |>
-  dplyr::mutate(
-    Segmento = etiquetas_grupos[as.character(Cluster)],
-    .after = Cluster
-  )
+    dplyr::group_by(Cluster) |>
+    dplyr::summarise(
+      n = dplyr::n(),
+      Silueta = mean(Silueta),
+      .groups = "drop"
+    ) |>
+    dplyr::mutate(
+      Segmento = etiquetas_grupos[as.character(Cluster)],
+      .after = Cluster
+    )
+}
 
 inercia_total_30 <- sum(scale(coord, scale = FALSE)^2) / n
 inercia_within   <- sum(km$withinss) / n

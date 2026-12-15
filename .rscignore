@@ -1,0 +1,9 @@
+.quarto/
+.quarto_root_backup/
+.quarto_root_backup2/
+_site/
+renv/
+.Rproj.user/
+.Rhistory
+.RData
+*.knit.md
