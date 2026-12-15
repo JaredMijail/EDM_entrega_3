@@ -33,6 +33,15 @@ format:
   html:
     theme: cosmo
     css: styles.css
+    include-after-body:
+      text: |
+        <script>
+        window.addEventListener("beforeprint", function() {
+          document.querySelectorAll("details.code-fold").forEach(function(el) {
+            el.setAttribute("open", "");
+          });
+        });
+        </script>
     toc: true
     toc-depth: 3
     toc-title: "Contenido"

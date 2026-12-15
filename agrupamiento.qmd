@@ -21,14 +21,13 @@ eig             <- acm_resultados$eig
 rm(acm_resultados)
 ```
 
-En la presente sección se da a conocer la metodología de agrupamiento implementada para conocer las posibles estructuras de asociación entre los anuncios de la plataforma PetFinder según sus variables cualitativas y cuantitativas. 
+En la presente sección se da a conocer la metodología de agrupamiento implementada para conocer las posibles estructuras de asociación entre los anuncios de la plataforma PetFinder según sus variables cualitativas y cuantitativas.
 
-De acuerdo con el porcentaje de inercia corregido y el criterio de Bénzecri expuesto en la sección del [ACM](acm.qmd) la clasificación se lleva a cabo reteniendo los primeros 14 ejes factoriales y la proyección sobre el plano factorial usando los 2 primeros. 
+De acuerdo con el porcentaje de inercia corregido y el criterio de Bénzecri expuesto en la sección del [ACM](acm.qmd) la clasificación se lleva a cabo reteniendo los primeros 14 ejes factoriales y la proyección sobre el plano factorial usando los 2 primeros.
 
 ```{r}
 #| label: tabla-benzecri
 #| echo: false
-#| include: false
 
 # Se muestran las dimensiones con % corregido > 0 y la primera con % corregido
 # igual a cero; de la siguiente en adelante el % corregido es cero y no se
@@ -251,6 +250,7 @@ grupos_ward <- cutree(hcl_anuncios, h = corte)
 ## 4. Consolidación con K-means
 
 Para minimizar la inercia intraclase se consolida la partición de Ward con K-means, tomando como centros iniciales los centros de gravedad de los grupos del corte.
+
 ```{r}
 #| label: kmeans-consolidacion
 #| echo: true
@@ -330,16 +330,13 @@ tibble::tibble(
   )
 ```
 
-
 En el resumen se puede obervar que los grupos son de tamaño variable. Por otra parte, la inercia nos indica la variabilidad dentro de cada grupo. En este caso se tiene que la inercia de los grupos varía entre $0,03$ y $0,17$ lo cual indica que son homogéneos dentro. Finalmente, la distancia al cuadrado al centro global aporta información sobre qué tan alejado está el grupo del promedio global de los grupos; aquí podemos observar que el grupo 7 es el más lejano mientras que el 3 es el más cercano.
 
 Haciendo una revisión más detallada se puede destacar lo siguiente:
 
-
 - El grupo 7 es el grupo más homogéneo (inercia = $0,0359$), más pequeño (peso = $0,0368$) y también es atípico (distancia al cuadrado = $2,4974$).
 
 - Los grupos 2, 5 y 6 son grupos medianos (pesos = $10,69\%$; $12,17\%$ y $7,64\%$) y se diferencian del promedio global (distancias al cuadrado = $0,7490$; $0,5350$ y $0,4835$).
-
 
 - Los grupos 1, 4 y 3 son los grupos más grandes (pesos = $21,11\%$; $19,13\%$ y $25,59\%$) y cercanos al promedio (distancias al cuadrado = $0,2852$; $0,2257$ y $0,1855$).
 
@@ -420,8 +417,7 @@ Para cualquiera de los casos, si el valor test supera en magnitud un umbral, se 
 
 ### Caracterización según las variables activas
 
-::: {.panel-tabset}
-
+::: panel-tabset
 ```{r}
 #| results: asis
 #| echo: true
@@ -474,7 +470,6 @@ for (i in seq_along(caracterizacion)) {
 ```
 :::
 
-
 ```{r}
 #| label: fig-vtest-caracterizacion
 #| fig-cap: "Categorías más representativas por grupo según el valor test (Test.Value ≥ 3.29)"
@@ -519,7 +514,6 @@ ggplot(df_carac, aes(x = reorder(Categoria, Test.Value), y = Test.Value, fill = 
   )
 ```
 
-
 Haciendo una lectura de los gráficos de barras de los valores test de las categorías para cada grupo destacando las 8 principales (con valores test mayores) se interpreta lo siguiente para cada uno de los grupos:
 
 - **Grupo 1:** se caracteriza por los anuncios que contienen animales vacunados, esterilizados, desparasitados, de otras razas, con una edad igual o superior a los 13 meses, con una tarifa de adopción superior a los 50 MYR y con pelaje largo.
@@ -536,12 +530,11 @@ Haciendo una lectura de los gráficos de barras de los valores test de las categ
 
 - **Grupo 7:** se caracteriza por los anuncios sin dato en el puntaje y la magnitud de sentimiento que contienen en su mayoría gatos, cuyo estado de esterilización es incierto, sin vacunas, de diferentes géneros, de la raza 266 o 265.
 
-
 ### Variables suplementarias
 
 #### Cualitativas
 
-::: {.panel-tabset}
+::: panel-tabset
 ```{r}
 #| label: carac-sup-quali
 #| results: asis
@@ -651,7 +644,7 @@ Según la lectura de los valores test para las variables cualitativas suplementa
 
 #### Cuantitativas
 
-::: {.panel-tabset}
+::: panel-tabset
 ```{r}
 #| label: carac-sup-quanti
 #| results: asis
@@ -683,7 +676,6 @@ for (i in seq_along(carac_sup_quanti)) {
   cat("\n\n")
 }
 ```
-
 :::
 
 El único grupo caracterizado por la variable de conteo de palabras en la descripción es el 1.
@@ -839,4 +831,4 @@ En la @fig-proyeccion-mca-clases se observa que el primer plano factorial recoge
 
 La aplicación del Análisis de Correspondencias Múltiples (ACM) y la clasificación mixta (Ward consolidado con K-means) sobre los primeros 14 ejes factoriales permitió segmentar los anuncios en siete perfiles claramente diferenciados. En el primer plano factorial (57,14% de la inercia proyectada), la Dimensión 1 (39,95%) opone a las mascotas adultas con esquema veterinario completo (G1) frente a los cachorros, camadas múltiples y animales sin vacunar o esterilizar (G5 y G7), mientras que la Dimensión 2 (17,19%) discrimina por especie, situando abajo a los perros y rescatistas de alto volumen (G2 y G3, cercanos a la modalidad suplementaria total_colors_g: ≤20) y arriba a los gatos, destacando el desplazamiento de G7 hacia los registros sin dato de sentimiento y la cercanía de G4 y G6 al origen (cuya separación ocurre en los ejes 3 a 14). Asimismo, la variable cuantitativa suplementaria (desc_word_count) se orienta levemente hacia G1, asociando descripciones más extensas con animales que cuentan con cuidados médicos completos.
 
-Al integrar las variables activas y suplementarias, los resultados evidencian que la velocidad de adopción está estrechamente ligada a la calidad visual del anuncio más allá de las características clínicas de la mascota. Mientras los Grupos 1 y 2 (animales adultos con tarifa >50 MYR y descripciones largas, o perros sin nombre con estado médico incierto) presentan fotografías simples o ausentes y mayor rezago en la adopción, los Grupos 4, 6 y 7 —predominantemente gatos sin vacunar ni esterilizar o sin datos de sentimiento, pero respaldados por fotografías con alta riqueza cromática y etiquetado— alcanzan las adopciones más rápidas (entre el mismo día y los 30 días); por su parte, los perros cachorros de rescatistas con alto volumen (Grupo 3) se ubican en plazos intermedios (8 a 90 días) y las camadas numerosas sin procedimientos veterinarios (Grupo 5) conforman un segmento particular con alta heterogeneidad visual.
+Al integrar las variables activas y suplementarias, los resultados evidencian que la velocidad de adopción está estrechamente ligada a la calidad visual del anuncio más allá de las características clínicas de la mascota. Mientras los Grupos 1 y 2 (animales adultos con tarifa \>50 MYR y descripciones largas, o perros sin nombre con estado médico incierto) presentan fotografías simples o ausentes y mayor rezago en la adopción, los Grupos 4, 6 y 7 —predominantemente gatos sin vacunar ni esterilizar o sin datos de sentimiento, pero respaldados por fotografías con alta riqueza cromática y etiquetado— alcanzan las adopciones más rápidas (entre el mismo día y los 30 días); por su parte, los perros cachorros de rescatistas con alto volumen (Grupo 3) se ubican en plazos intermedios (8 a 90 días) y las camadas numerosas sin procedimientos veterinarios (Grupo 5) conforman un segmento particular con alta heterogeneidad visual.

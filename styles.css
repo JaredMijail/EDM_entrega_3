@@ -174,28 +174,25 @@ body:has(.edm-landing) .quarto-title .title {
    Impresión / Exportación a PDF desde el navegador
    ========================================================================== */
 @media print {
-  /* 1. Forzar visualización de todas las pestañas de Quarto (Bootstrap 5) */
-  .panel-tabset .tab-content > .tab-pane,
-  .tab-content > .tab-pane,
-  .tab-pane.fade {
+  /* 1. Desplegar TODOS los bloques de código plegados (code-fold: true) */
+  details.code-fold,
+  details.code-fold > div,
+  details.code-fold .sourceCode,
+  .cell > details {
     display: block !important;
-    opacity: 1 !important;
     visibility: visible !important;
+    opacity: 1 !important;
     height: auto !important;
     overflow: visible !important;
-    margin-bottom: 1.5rem !important;
-    page-break-inside: avoid;
   }
 
-  /* 2. Ocultar la barra de botones de navegación de pestañas */
-  .panel-tabset .nav-tabs,
-  ul.nav-tabs {
+  /* 2. Mostrar el contenido interno de <details> aunque no tenga el atributo [open] */
+  details.code-fold > *:not(summary) {
+    display: block !important;
+  }
+
+  /* 3. Opcional: ocultar el botón "Code" para que se vea limpio */
+  details.code-fold > summary {
     display: none !important;
-  }
-
-  /* 3. Mostrar el título de cada pestaña (Quarto crea un heading oculto o podemos mostrarlo) */
-  .panel-tabset .tab-pane::before {
-    content: attr(aria-labelledby);
-    display: none;
   }
 }
