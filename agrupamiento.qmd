@@ -191,7 +191,7 @@ km <- kmeans(coord, centers = centros_ward, iter.max = 50)
 grupos_kmeans <- km$cluster
 ```
 
-## Partición con K-means
+### Partición con K-means
 
 Para cada grupo de la partición consolidada calcula el tamaño, la inercia dentro de cada grupo, el peso y la distancia cuadrática de su centro de gravedad al centro global, con pesos uniformes $1/n$.
 
@@ -264,12 +264,12 @@ Haciendo una revisión más detallada se puede destacar lo siguiente:
 
 - El grupo 7 es el grupo más homogéneo (inercia = $0,0359$), más pequeño (peso = $0,0368$) y también es atípico (distancia al cuadrado = $2,4974$).
 
-- Los grupos 2, 5 y 6 son grupos medianos (pesos = $10,69\%$, $12,17\%$ y $7,64\%$) y se diferencian del promedio global (distancias al cuadrado = $0,7490$, $0,5350$ y $0,4835$).
+- Los grupos 2, 5 y 6 son grupos medianos (pesos = $10,69\%$; $12,17\%$ y $7,64\%$) y se diferencian del promedio global (distancias al cuadrado = $0,7490$; $0,5350$ y $0,4835$).
 
 
-- Los grupos 1, 4 y 3 son los grupos más grandes (pesos = $21,11\%$, $19,13\%$ y $25,59\%$) y cercanos al promedio (distancias al cuadradp = $0,2852$, $0,2257$ y $0,1855$).
+- Los grupos 1, 4 y 3 son los grupos más grandes (pesos = $21,11\%$; $19,13\%$ y $25,59\%$) y cercanos al promedio (distancias al cuadrado = $0,2852$; $0,2257$ y $0,1855$).
 
-## Cambios en la consolidación
+### Cambios en la consolidación
 
 La siguiente tabla compara, grupo por grupo, la partición obtenida al cortar el árbol de Ward (antes) con la partición consolidada con K-means (después): el tamaño de cada grupo y su inercia intragrupo. $\Delta$ tamaño y $\Delta$ inercia son la diferencia entre los valores después y antes de la consolidación.
 
@@ -336,11 +336,15 @@ De acuerdo con el resumen de los cambios en la consolidación, se puede resaltar
 
 ## 5. Caracterización de los grupos
 
-A continuación se describe la caracterización de los grupos previamente formados durante la consolidación. Por fines prácticos se expondrán aparte las caracterizaciones según las variables activas y suplementarias, pero posteriormente se unificarán los resultados para la interpretación final.
+A continuación se describe la caracterización de los grupos previamente formados durante la consolidación. Por fines prácticos se expondrán aparte las caracterizaciones según las variables activas y suplementarias, pero posteriormente se unificarán los resultados para la interpretación final. La caracterización se efectuó haciendo uso de valores test.
+
+Para las variables cuantitativas, los valores test indican qué tan lejana es la media (es desviaciones estándar) de la variable para los individuos de un grupo respecto a la media global.
+
+Para las variables cualitativas, un valor test indica qué tan diferente es la frecuencia de una categoría dentro de un grupo con respecto a su frecuencia global.
+
+Para cualquiera de los casos, si el valor test supera en magnitud un umbral, se dice que caracteriza al grupo. En este caso se seleccionó el valor test de $2.58$ el cual corresponde a un nivel de significancia de 0.01.
 
 ### Caracterización según las variables activas
-
-De acuerdo con las 22 variables activas previamente seleccionadas, 
 
 ::: {.panel-tabset}
 
@@ -352,7 +356,7 @@ caracterizacion <- FactoClass::cluster.carac(
   as.data.frame(datos_acm[vars_activas]),
   grupos_kmeans,
   "nominales",
-  v.lim = 3.29,
+  v.lim = 2.58,
   dn = 3,
   dm = 3,
   neg = FALSE
@@ -432,7 +436,7 @@ ggplot(df_carac, aes(x = reorder(Categoria, Test.Value), y = Test.Value, fill = 
   labs(
     x = NULL,
     y = "Valor Test (Test.Value)",
-    subtitle = "Línea punteada indica el umbral de significancia definido (v.lim = 3.29)"
+    subtitle = "Línea punteada indica el umbral de significancia definido (v.lim = 2.58)"
   ) +
   theme_minimal(base_size = 11) +
   theme(
@@ -441,35 +445,22 @@ ggplot(df_carac, aes(x = reorder(Categoria, Test.Value), y = Test.Value, fill = 
   )
 ```
 
-```{r}
-#| label: fig-perfil-porcentajes
-#| fig-cap: "Comparación entre la proporción dentro del grupo (Mod/Cla) y la proporción global de la muestra"
-#| fig-width: 14
-#| fig-height: 8
-#| warning: false
-#| message: false
 
-ggplot(df_carac, aes(y = reorder(Categoria, Cat.Class))) +
-  geom_segment(aes(x = Global, xend = Cat.Class, yend = Categoria),
-               color = "gray65", linewidth = 0.9) +
-  geom_point(aes(x = Global, color = "Global (Muestra)"), size = 2.8) +
-  geom_point(aes(x = Cat.Class, color = "En el Grupo (Cat.Class)"), size = 3.2) +
-  facet_wrap(~ Grupo, scales = "free_y") +
-  scale_color_manual(
-    name = "Proporción (%)",
-    values = c("Global (Muestra)" = "#7f7f7f", "En el Grupo (Cat.Class)" = "#1f77b4")
-  ) +
-  labs(
-    x = "Porcentaje de individuos (%)",
-    y = NULL
-  ) +
-  theme_minimal(base_size = 11) +
-  theme(
-    legend.position = "top",
-    strip.text = element_text(face = "bold", size = 11),
-    panel.grid.minor = element_blank()
-  )
-```
+Haciendo una lectura de los gráficos de barras de los valores test de las categorías para cada grupo destacando las 8 principales (con valores test mayores) se interpreta lo siguiente para cada uno de los grupos:
+
+- **Grupo 1:** se caracteriza por los anuncios que contienen animales vacunados, esterilizados, desparasitados, de otras razas, con una edad igual o superior a los 13 meses, con una tarifa de adopción superior a los 50 MYR y con pelaje largo.
+
+- **Grupo 2:** se caracteriza por los anuncios que contienen perros cuyo estado de vacunación, esterilización y desparasitación es incierto. También aquellos que son de otras razas, no tienen un nombre registrado, con una adopción gratuita y cuyo rescatista está asociado a un único anuncio.
+
+- **Grupo 3:** se caracteriza por los anuncios que contienen un perro cachorro de la raza 307, con un tamaño de madurez mediano, sin tercer color, sin esterilización y cuyo rescatista está asociado a más de 50 anuncios.
+
+- **Grupo 4:** se caracteriza por los anuncios que contienen un gato con una edad entre 3 y 6 meses, con pelo corto, de la raza 266, sin esterilización, sin vacunas y con un tamaño de madurez pequeño.
+
+- **Grupo 5:** se caracteriza por los anuncios que contienen a tres y más cachorros de diferentes géneros, cuyo color terciario es el blanco y cuyo color primario es el negro, sin desparasitación, sin vacunas y sin nombre registrado.
+
+- **Grupo 6:** se caracteriza por los anuncios que contienen gatos con un pelaje de longitud mediana, de la raza 265, sin desparasitación, sin esterilización, sin vacunas, cuyo color secundario es el gris y cuyo color primario es alguno de otros colores.
+
+- **Grupo 7:** se caracteriza por los anuncios sin dato en el puntaje y la magnitud de sentimiento que contienen en su mayoría gatos, cuyo estado de esterilización es incierto, sin vacunas, de diferentes géneros, de la raza 266 o 265.
 
 
 ### Variables suplementarias
@@ -487,7 +478,7 @@ carac_sup_quali <- FactoClass::cluster.carac(
   as.data.frame(datos_acm[vars_sup_quali]),
   grupos_kmeans,
   tipo.v = "nominales",
-  v.lim  = 2,     # Umbral estándar (p < 0.05); puedes dejar 3.29 si quieres ser más estricto
+  v.lim  = 2.58,     # Umbral estándar (p < 0.05); puedes dejar 3.29 si quieres ser más estricto
   dn     = 3,
   dm     = 3,
   neg    = FALSE
@@ -517,8 +508,6 @@ for (i in seq_along(carac_sup_quali)) {
 #| fig-cap: "Caracterización de los clústeres mediante variables suplementarias cualitativas"
 #| fig-subcap:
 #|   - "Valores Test (Test.Value) de las categorías suplementarias significativas"
-#|   - "Proporción dentro del grupo (Cat.Class) frente a la proporción global"
-#| layout-ncol: 1
 #| fig-width: 11
 #| fig-height: 7
 #| warning: false
@@ -530,7 +519,7 @@ carac_sup_quali <- FactoClass::cluster.carac(
   as.data.frame(datos_acm[vars_sup_quali]),
   grupos_kmeans,
   tipo.v = "nominales",
-  v.lim  = 2,     # Umbral estándar (p < 0.05); súbelo a 3.29 si quieres filtrar más
+  v.lim  = 2.58,     # Umbral estándar (p < 0.05); súbelo a 3.29 si quieres filtrar más
   dn     = 3,
   dm     = 3,
   neg    = FALSE
@@ -561,36 +550,30 @@ ggplot(df_sup_quali, aes(x = reorder(Categoria, Test.Value), y = Test.Value, fil
   labs(
     x = NULL,
     y = "Valor Test (Test.Value)",
-    subtitle = "Línea punteada indica el umbral de significancia (v.lim = 2)"
+    subtitle = "Línea punteada indica el umbral de significancia (v.lim = 2.58)"
   ) +
   theme_minimal(base_size = 11) +
   theme(
-    strip.text = element_text(face = "bold", size = 11),
-    panel.grid.minor = element_blank()
-  )
-
-# 4. Gráfico 2: Dumbbell plot comparando Cat.Class vs Global
-ggplot(df_sup_quali, aes(y = reorder(Categoria, Cat.Class))) +
-  geom_segment(aes(x = Global, xend = Cat.Class, yend = Categoria),
-               color = "gray65", linewidth = 0.9) +
-  geom_point(aes(x = Global, color = "Global (Muestra)"), size = 2.8) +
-  geom_point(aes(x = Cat.Class, color = "En el Grupo (Cat.Class)"), size = 3.2) +
-  facet_wrap(~ Grupo, scales = "free_y") +
-  scale_color_manual(
-    name = "Proporción (%)",
-    values = c("Global (Muestra)" = "#7f7f7f", "En el Grupo (Cat.Class)" = "#1f77b4")
-  ) +
-  labs(
-    x = "Porcentaje de individuos (%)",
-    y = NULL
-  ) +
-  theme_minimal(base_size = 11) +
-  theme(
-    legend.position = "top",
     strip.text = element_text(face = "bold", size = 11),
     panel.grid.minor = element_blank()
   )
 ```
+
+Según la lectura de los valores test para las variables cualitativas suplementarias de cada uno de los grupos, se interpreta lo siguiente:
+
+- **Grupo 1:** se caracteriza principalmente por aquellos anuncios que refieren a animales que a la fecha de la recolección de la información aún no habían sido adoptados. Además, también destacan aquellos sin fotografía anexa o y en caso contrario se asocian con 20-29 etiquetas.
+
+- **Grupo 2:** se caracteriza por aquellos anuncios que tienen fotografías con 1-29 etiquetas o sin fotografía anexa, que contienen fotografías con 20 colores o menos y animales que no habían sido adoptados a la fecha.
+
+- **Grupo 3:** se caracteriza por los anuncios que tienen fotografías con 1-19 etiquetas y con 20 colores o menos y que contienen animales que fueron adoptados en un plazo de 8-30 días o de 31-90 días.
+
+- **Grupo 4:** se caracteriza por los anuncios que contienen animales fueron adoptados en un plazo de tiempo entre 1 y 30 días y cuya fotografía tiene más de 50 etiquetas asociadas.
+
+- **Grupo 5:** se caracteriza por los anuncios que contienen fotografías que tienen un número de colores igual o superior a 41 y que tienen asociadas 30 etiquetas o más. También lo caracterizan los anuncios sin fotografía anexa.
+
+- **Grupo 6:** se caracteriza por los anuncios que contienen animales que fueron adoptados en un plazo de 1-7 días, cuya fotografía tiene entre 41-60 colores y tiene más de 50 etiquetas asociadas.
+
+- **Grupo 7:** se caracteriza por los anuncios cuya fotografía tiene 21-40 colores, 30-49 etiquetas asociadas y que contiene animales que tuvieron adopción inmediata o fueron adoptados en un plazo de 1-7 días.
 
 #### Cuantitativas
 
@@ -605,10 +588,10 @@ carac_sup_quanti <- FactoClass::cluster.carac(
   as.data.frame(datos_acm[vars_sup_quanti]),
   grupos_kmeans,
   tipo.v = "continuas",
-  v.lim  = 2,
+  v.lim  = 2.58,
   dn     = 3,
   dm     = 3,
-  neg    = TRUE   # TRUE permite ver también si un grupo tiene medias significativamente MÁS BAJAS
+  neg    = FALSE   # TRUE permite ver también si un grupo tiene medias significativamente MÁS BAJAS
 )
 
 for (i in seq_along(carac_sup_quanti)) {
@@ -629,46 +612,15 @@ for (i in seq_along(carac_sup_quanti)) {
 
 :::
 
-```{r}
-#| label: fig-sup-quanti-boxplots
-#| fig-cap: "Distribución de las variables suplementarias cuantitativas por clúster"
-#| fig-width: 10
-#| fig-height: 6
-#| warning: false
-#| message: false
+El único grupo caracterizado por la variable de conteo de palabras en la descripción es el 1.
 
-df_quanti <- datos_acm %>%
-  select(all_of(vars_sup_quanti)) %>%
-  mutate(Grupo = as.factor(grupos_kmeans)) %>%
-  pivot_longer(cols = all_of(vars_sup_quanti), names_to = "Variable", values_to = "Valor")
+## 6. Proyección de las clases sobre el plano factorial
 
-# Calcular media global por variable para dibujarla como referencia
-medias_globales <- df_quanti %>%
-  group_by(Variable) %>%
-  summarise(Media_Global = mean(Valor, na.rm = TRUE))
-
-ggplot(df_quanti, aes(x = Grupo, y = Valor, fill = Grupo)) +
-  geom_boxplot(alpha = 0.75, outlier.alpha = 0.4, show.legend = FALSE) +
-  geom_hline(data = medias_globales, aes(yintercept = Media_Global),
-             linetype = "dashed", color = "red", linewidth = 0.8) +
-  facet_wrap(~ Variable, scales = "free_y") +
-  scale_fill_brewer(palette = "Set2") +
-  labs(
-    x = "Clúster",
-    y = "Valor",
-    subtitle = "La línea roja punteada indica la media global de toda la muestra"
-  ) +
-  theme_minimal(base_size = 11) +
-  theme(strip.text = element_text(face = "bold"))
-```
-
-## 5. Proyección de las clases sobre el plano factorial
-
-Siguiendo la estrategia combinada de análisis factorial y clasificación propuesta por Pardo (2020), se retienen los primeros **14 ejes factoriales** del Análisis de Correspondencias Múltiples (`res_mca`) para eliminar el ruido de las últimas dimensiones y ejecutar sobre ese subespacio la clasificación jerárquica (Ward) consolidada con *K-means*. Posteriormente, se proyectan los individuos, los centros de gravedad de cada clase y sus elipses de dispersión sobre el primer plano factorial (dimensiones 1 y 2).
+Se proyectan los individuos, los centros de gravedad de cada clase, sus elipses de dispersión y las variables sobre el primer plano factorial (dimensiones 1 y 2).
 
 ```{r}
 #| label: fig-proyeccion-mca-clases
-#| fig-cap: "Proyección de individuos por clase (panel izquierdo) y proyección conjunta de modalidades activas y centros de gravedad de los grupos (panel derecho)"
+#| fig-cap: "Proyección de individuos por clase (panel izquierdo) y proyección conjunta de variables activas, suplementarias y centros de gravedad de los grupos (panel derecho)"
 #| fig-width: 12
 #| fig-height: 6
 #| warning: false
@@ -697,26 +649,83 @@ s.class(dfxy = coords_ind,
         clabel = 1.1,
         cellipse = 1.5,
         axesell = TRUE,
-        sub = paste0("Clases sobre 14 ejes (Dim 1: ", round(res_mca$eig[1, 2], 1),
-                     "% | Dim 2: ", round(res_mca$eig[2, 2], 1), "%)"),
+        sub = "Clases sobre 14 ejes (Dim 1: 39,95% | Dim 2: 17,19%)",
         csub = 1.0)
 abline(h = 0, v = 0, lty = 2, col = "gray60")
 
-# --- PANEL DERECHO: Modalidades activas + Cajitas coloreadas de los grupos ---
+# --- PANEL DERECHO: Activas + Suplementarias + Centros de los grupos ---
 cos2_plano    <- rowSums(res_mca$var$cos2[, 1:2])
 mod_filtradas <- coords_mod[cos2_plano >= 0.15, ]
 
-# Dibujar primero las modalidades activas
+# A) Dibujar modalidades activas (cajitas blancas)
 s.label(dfxy = mod_filtradas,
         xax = 1,
         yax = 2,
-        clabel = 0.72,
+        clabel = 0.70,
         boxes = TRUE,
-        sub = "Modalidades activas (cos² ≥ 0.15) y Centros de Grupo",
-        csub = 1.0)
+        sub = "Activas, Suplementarias y Grupos",
+        csub = 0.95)
 abline(h = 0, v = 0, lty = 2, col = "gray60")
 
-# Dibujar las cajitas coloreadas con texto blanco en los centros de gravedad
+# B) Superponer modalidades CUALITATIVAS SUPLEMENTARIAS en cajitas (borde azul)
+if (!is.null(res_mca$quali.sup)) {
+  coords_sup_q <- as.data.frame(res_mca$quali.sup$coord[, 1:2, drop = FALSE])
+  cos2_sup_q   <- rowSums(res_mca$quali.sup$cos2[, 1:2, drop = FALSE])
+  sup_q_filt   <- coords_sup_q[cos2_sup_q >= 0.05, , drop = FALSE]
+  
+  if (nrow(sup_q_filt) > 0) {
+    etiq_sq <- rownames(sup_q_filt)
+    w_sq    <- strwidth(etiq_sq, cex = 0.70, font = 3) * 1.15
+    h_sq    <- strheight(etiq_sq, cex = 0.70, font = 3) * 1.45
+    
+    rect(xleft   = sup_q_filt[, 1] - w_sq / 2,
+         ybottom = sup_q_filt[, 2] - h_sq / 2,
+         xright  = sup_q_filt[, 1] + w_sq / 2,
+         ytop    = sup_q_filt[, 2] + h_sq / 2,
+         col     = "#f0f7ff",   # Fondo azul muy suave
+         border  = "#005a8d",   # Borde azul
+         lwd     = 1)
+    
+    text(x      = sup_q_filt[, 1],
+         y      = sup_q_filt[, 2],
+         labels = etiq_sq,
+         col    = "#005a8d",
+         font   = 3,
+         cex    = 0.70)
+  }
+}
+
+# C) Superponer variables CUANTITATIVAS SUPLEMENTARIAS con flecha y cajita (borde rojo)
+if (!is.null(res_mca$quanti.sup)) {
+  coords_sup_num <- as.data.frame(res_mca$quanti.sup$coord[, 1:2, drop = FALSE])
+  
+  if (nrow(coords_sup_num) > 0 && ncol(coords_sup_num) >= 2) {
+    arrows(x0 = 0, y0 = 0,
+           x1 = coords_sup_num[, 1], y1 = coords_sup_num[, 2],
+           col = "#b22222", lwd = 1.4, length = 0.08)
+    
+    etiq_sn <- rownames(coords_sup_num)
+    w_sn    <- strwidth(etiq_sn, cex = 0.72, font = 4) * 1.15
+    h_sn    <- strheight(etiq_sn, cex = 0.72, font = 4) * 1.45
+    
+    rect(xleft   = coords_sup_num[, 1] - w_sn / 2,
+         ybottom = coords_sup_num[, 2] - h_sn / 2,
+         xright  = coords_sup_num[, 1] + w_sn / 2,
+         ytop    = coords_sup_num[, 2] + h_sn / 2,
+         col     = "#fff5f5",   # Fondo rosado muy suave
+         border  = "#b22222",   # Borde rojo
+         lwd     = 1)
+    
+    text(x      = coords_sup_num[, 1],
+         y      = coords_sup_num[, 2],
+         labels = etiq_sn,
+         col    = "#b22222",
+         font   = 4,
+         cex    = 0.72)
+  }
+}
+
+# D) Dibujar al final las cajitas coloreadas de los grupos (para que queden encima)
 x_g <- centros_grupos[, 2]
 y_g <- centros_grupos[, 3]
 
@@ -738,5 +747,22 @@ text(x      = x_g,
      font   = 2,
      cex    = 0.95)
 
-par(mfrow = c(1, 1))
+# Leyenda discreta en la esquina inferior izquierda del panel derecho
+legend("bottomleft",
+       legend = c("Activas", "Sup. Cualitativas", "Sup. Cuantitativas"),
+       pch    = c(22, 22, 22),
+       col    = c("black", "#005a8d", "#b22222"),
+       pt.bg  = c("white", "#f0f7ff", "#fff5f5"),
+       pt.cex = 1.4,
+       cex    = 0.68,
+       bg     = "white",
+       box.col = "gray80")
 ```
+
+En la @fig-proyeccion-mca-clases se observa que el primer plano factorial recoge el 57,14% de la inercia proyectada (39,95% en la Dimensión 1 y 17,19% en la Dimensión 2). El primer eje opone a las mascotas adultas con esquema veterinario completo hacia la izquierda (G1) frente a los cachorros, camadas múltiples y animales sin vacunar o esterilizar hacia la derecha (G5 y G7). Por su parte, el segundo eje discrimina según la especie, ubicando en la parte inferior los perfiles asociados a perros y rescatistas de alto volumen (G2 y G3, cercanos a la modalidad suplementaria total_colors_g: ≤20) y en la parte superior a los gatos, destacando el desplazamiento de G7 hacia los registros sin información de magnitud de sentimiento. La variable cuantitativa suplementaria desc_word_count apunta ligeramente hacia el cuadrante superior izquierdo, sugiriendo descripciones más extensas en los anuncios de animales con cuidados veterinarios completos (G1). Finalmente, la cercanía de G4 y G6 al origen indica que ambos grupos poseen características promedio en las dos primeras dimensiones y se podrían diferenciar mejor en los ejes factoriales subsiguientes (3 a 14).
+
+## 7. Conclusiones
+
+La aplicación del Análisis de Correspondencias Múltiples (ACM) y la clasificación mixta (Ward consolidado con K-means) sobre los primeros 14 ejes factoriales permitió segmentar los anuncios en siete perfiles claramente diferenciados. En el primer plano factorial (57,14% de la inercia proyectada), la Dimensión 1 (39,95%) opone a las mascotas adultas con esquema veterinario completo (G1) frente a los cachorros, camadas múltiples y animales sin vacunar o esterilizar (G5 y G7), mientras que la Dimensión 2 (17,19%) discrimina por especie, situando abajo a los perros y rescatistas de alto volumen (G2 y G3, cercanos a la modalidad suplementaria total_colors_g: ≤20) y arriba a los gatos, destacando el desplazamiento de G7 hacia los registros sin dato de sentimiento y la cercanía de G4 y G6 al origen (cuya separación ocurre en los ejes 3 a 14). Asimismo, la variable cuantitativa suplementaria (desc_word_count) se orienta levemente hacia G1, asociando descripciones más extensas con animales que cuentan con cuidados médicos completos.
+
+Al integrar las variables activas y suplementarias, los resultados evidencian que la velocidad de adopción está estrechamente ligada a la calidad visual del anuncio más allá de las características clínicas de la mascota. Mientras los Grupos 1 y 2 (animales adultos con tarifa >50 MYR y descripciones largas, o perros sin nombre con estado médico incierto) presentan fotografías simples o ausentes y mayor rezago en la adopción, los Grupos 4, 6 y 7 —predominantemente gatos sin vacunar ni esterilizar o sin datos de sentimiento, pero respaldados por fotografías con alta riqueza cromática y etiquetado— alcanzan las adopciones más rápidas (entre el mismo día y los 30 días); por su parte, los perros cachorros de rescatistas con alto volumen (Grupo 3) se ubican en plazos intermedios (8 a 90 días) y las camadas numerosas sin procedimientos veterinarios (Grupo 5) conforman un segmento particular con alta heterogeneidad visual.
