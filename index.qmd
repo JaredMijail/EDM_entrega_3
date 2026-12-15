@@ -4,42 +4,38 @@ page-navigation: false
 toc: false
 ---
 
-::: edm-landing
-\<\<\<\<\<\<\< HEAD \::: {.edm-meta}
+::: {.edm-landing}
 
-<p>[Video:]{.edm-label} [—]{.edm-empty}</p>
-
-<p>[Documento:]{.edm-label} [—]{.edm-empty}</p>
+::: {.edm-meta}
+<p><span class="edm-label">Video:</span> <span class="edm-empty">—</span></p>
+<p><span class="edm-label">Documento:</span> <span class="edm-empty">—</span></p>
 :::
 
-=======
-
-::: edm-meta
-<p>[Video:]{.edm-label} [—]{.edm-empty}</p>
-
-<p>[Documento:]{.edm-label} [—]{.edm-empty}</p>
+::: {.edm-previous}
+<p><span class="edm-label">Entrega 1:</span> <a href="https://01a133b3-a5ec-aac6-ea0d-f07aa664c22c.share.connect.posit.cloud/" target="_blank" rel="noopener">https://01a133b3-a5ec-aac6-ea0d-f07aa664c22c.share.connect.posit.cloud/</a></p>
+<p><span class="edm-label">Entrega 2:</span> <a href="https://01a1e79e-9fe8-fff6-d133-59347a002dd8.share.connect.posit.cloud/" target="_blank" rel="noopener">https://01a1e79e-9fe8-fff6-d133-59347a002dd8.share.connect.posit.cloud/</a></p>
 :::
 
-> > > > > > > 4e90adbd7ed81f22420ee6c7404c85819c54fd87
+::: {.edm-grid}
+<a class="edm-card" href="acm.html">
+  <span class="edm-card-title">Análisis de correspondencias múltiples</span>
+  <span class="edm-card-desc">Construcción del ACM sobre el conjunto de datos PetFinder enriquecido.</span>
+</a>
 
-::: edm-previous
-<p>[Entrega 1:]{.edm-label} <a href="https://01a133b3-a5ec-aac6-ea0d-f07aa664c22c.share.connect.posit.cloud/" target="_blank" rel="noopener">https://01a133b3-a5ec-aac6-ea0d-f07aa664c22c.share.connect.posit.cloud/</a></p>
+<a class="edm-card" href="agrupamiento.html">
+  <span class="edm-card-title">Agrupamiento</span>
+  <span class="edm-card-desc">Ward y consolidación con K-means sobre los factores del ACM.</span>
+</a>
 
-<p>[Entrega 2:]{.edm-label} <a href="https://01a1e79e-9fe8-fff6-d133-59347a002dd8.share.connect.posit.cloud/" target="_blank" rel="noopener">https://01a1e79e-9fe8-fff6-d133-59347a002dd8.share.connect.posit.cloud/</a></p>
+<a class="edm-card" href="afm.html">
+  <span class="edm-card-title">Análisis factorial múltiple</span>
+  <span class="edm-card-desc">AFM por bloques temáticos con variables cuantitativas y cualitativas.</span>
+</a>
+
+<a class="edm-card" href="agrupamiento_afm.html">
+  <span class="edm-card-title">Segmentación AFM</span>
+  <span class="edm-card-desc">Caracterización de grupos de anuncios a partir del AFM.</span>
+</a>
 :::
 
-::: edm-grid
-<a class="edm-card" href="acm.html"> [Análisis de correspondencias múltiples]{.edm-card-title} [Construcción del ACM sobre el conjunto de datos PetFinder enriquecido.]{.edm-card-desc} </a>
-
-\<\<\<\<\<\<\< HEAD <a class="edm-card" href="agrupamiento.html"> [Agrupamiento]{.edm-card-title} [Ward y consolidación con K-means sobre los factores del ACM.]{.edm-card-desc} </a>
-
-<a class="edm-card" href="afm.html"> [Análisis factorial múltiple]{.edm-card-title} [AFM por bloques temáticos con variables cuantitativas y cualitativas.]{.edm-card-desc} </a>
-
-<a class="edm-card" href="agrupamiento_afm.html"> [Segmentación AFM]{.edm-card-title} [Caracterización de grupos de anuncios a partir del AFM.]{.edm-card-desc} </a>
 :::
-
-# \:::
-
-</div>
-
-> > > > > > > 4e90adbd7ed81f22420ee6c7404c85819c54fd87
