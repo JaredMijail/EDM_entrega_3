@@ -7,8 +7,8 @@ toc: false
 ::: {.edm-landing}
 
 ::: {.edm-meta}
-<p><span class="edm-label">Video:</span> <span class="edm-empty">—</span></p>
-<p><span class="edm-label">Documento:</span> <span class="edm-empty">—</span></p>
+<p><span class="edm-label">Video:</span> <a href="https://youtu.be/8ThxGgCWc-I" target="_blank" rel="noopener">https://youtu.be/8ThxGgCWc-I</a></p>
+<p><span class="edm-label">Documento:</span> <a href="https://01a2785a-334d-9ee7-28a6-6ceda632494f.share.connect.posit.cloud/" target="_blank" rel="noopener">https://01a2785a-334d-9ee7-28a6-6ceda632494f.share.connect.posit.cloud/</a></p>
 :::
 
 ::: {.edm-previous}
