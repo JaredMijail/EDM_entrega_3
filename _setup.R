@@ -7,7 +7,8 @@
 # en lugar del error críptico de loadNamespace().
 
 paquetes_requeridos <- c(
-  "tidyverse", "here", "knitr", "FactoMineR", "factoextra", "ggrepel", 'ggplot2', 'dplyr', 'purrr', 'ade4', 'tidyr'
+  "tidyverse", "here", "knitr", "FactoMineR", "factoextra",
+  "FactoClass", "ggrepel", "ggplot2", "dplyr", "purrr", "ade4", "tidyr"
 )
 paquetes_faltantes <- paquetes_requeridos[
   !vapply(paquetes_requeridos, requireNamespace, logical(1), quietly = TRUE)

@@ -4,7 +4,7 @@ title: "Acerca de"
 
 Este sitio contiene la tercera entrega de Estadística Descriptiva Multivariada de la Universidad Nacional de Colombia.
 
-La página principal redirige a la sección **Construcción de ACM**, donde se documenta la selección de variables, el tratamiento de los datos, la discretización de las variables cuantitativas, la agrupación de categorías poco frecuentes, el ajuste del análisis de correspondencias múltiples y el criterio de Benzécri.
+La página principal redirige a la sección **Construcción de ACM**, donde se documenta la selección de variables, el tratamiento de los datos, la discretización de las variables cuantitativas, la agrupación de categorías poco frecuentes, el ajuste del análisis de correspondencias múltiples y el criterio de Benzécri. La sección **AFM** complementa ese análisis con un análisis factorial múltiple por bloques temáticos, que conserva las variables cuantitativas sin discretizar y pondera cada bloque por igual. La sección **Segmentación AFM** usa las coordenadas de ese análisis para construir y caracterizar grupos de anuncios con Ward y K-means.
 
 A partir del **ACM** con variables activas y suplementarias (cualitativas y cuantitativas), se sintetiza la estructura de asociación de los datos reteniendo los primeros **14 ejes factoriales** para filtrar el ruido estadístico. Sobre este subespacio se aplica una estrategia combinada de **clasificación jerárquica (método de Ward) y consolidación mediante *K-means***, culminando con la proyección gráfica de los individuos, las elipses de inercia de cada conglomerado y las modalidades activas sobre el primer plano factorial.
 

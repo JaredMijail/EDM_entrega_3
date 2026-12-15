@@ -7,8 +7,8 @@ project:
 website:
   title: "Entrega 03 de EDM"
   description: >-
-    Tercera entrega: construcción de un análisis de correspondencias múltiples
-    para el conjunto de datos PetFinder enriquecido.
+    Tercera entrega: análisis de correspondencias múltiples y análisis factorial
+    múltiple para el conjunto de datos PetFinder enriquecido.
   page-navigation: true
   back-to-top-navigation: true
   navbar:
@@ -20,6 +20,10 @@ website:
         text: ACM
       - href: agrupamiento.qmd
         text: Agrupamiento
+      - href: afm.qmd
+        text: AFM
+      - href: agrupamiento_afm.qmd
+        text: Segmentación AFM
       - href: about.qmd
         text: Acerca de
   page-footer:

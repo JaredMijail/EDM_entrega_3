@@ -1,0 +1,846 @@
+---
+title: "Agrupamiento sobre el AFM"
+subtitle: "Segmentación de los anuncios de PetFinder a partir del análisis factorial múltiple"
+---
+
+```{r}
+#| label: setup
+#| include: false
+source(here::here("_setup.R"))
+
+afm <- readRDS(here::here("data", "afm_resultados.rds"))
+
+res_mfa         <- afm$res_mfa
+datos_afm       <- afm$datos_afm
+datos_mfa       <- afm$datos_mfa
+bloques         <- afm$bloques
+vars_activas    <- afm$vars_activas
+eig             <- afm$eig
+
+rm(afm)
+
+coord <- res_mfa$ind$coord
+datos_afm <- datos_afm[match(rownames(coord), as.character(datos_afm$PetID)), ]
+
+stopifnot(
+  !anyNA(datos_afm$PetID),
+  nrow(datos_afm) == nrow(coord),
+  identical(rownames(coord), as.character(datos_afm$PetID))
+)
+
+n       <- nrow(coord)
+n_ejes  <- ncol(coord)
+n_ejes_afm <- sum(eig$lambda > 1)
+inercia_30 <- sum(eig$pct_bruto[seq_len(n_ejes)])
+inercia_4  <- sum(eig$pct_bruto[seq_len(n_ejes_afm)])
+```
+
+Este documento segmenta los **14.442 anuncios** del AFM. Se usan las **30 dimensiones** factoriales, se construye una partición jerárquica con Ward, se consolida con K-means y se caracterizan los grupos. El objetivo es descriptivo: encontrar perfiles de anuncios, no predecir adopción ni estimar efectos causales.
+
+# 1. Base de trabajo
+
+| Indicador | Valor |
+|---|---:|
+| Anuncios | `r ent(n)` |
+| Dimensiones del AFM | `r ent(n_ejes)` |
+| Dimensiones con \(\lambda>1\) | `r ent(n_ejes_afm)` |
+| Inercia acumulada, 30 dimensiones | `r pct(inercia_30, 2)` |
+| Inercia acumulada, 4 dimensiones | `r pct(inercia_4, 2)` |
+
+Las coordenadas ya están en la métrica del AFM: no se reescalan ni se estandarizan de nuevo. La distancia euclídea sobre esas coordenadas es la distancia estándar para agrupar individuos en el espacio factorial.
+
+# 2. Número de ejes para el agrupamiento
+
+| Criterio | Dimensiones | Inercia acumulada |
+|---|---:|---:|
+| Ejes retenidos para interpretar el AFM | `r ent(n_ejes_afm)` | `r pct(inercia_4, 2)` |
+| Ejes usados para agrupar | `r ent(n_ejes)` | `r pct(inercia_30, 2)` |
+
+**Decisión: usar las 30 dimensiones.** Las 4 dimensiones con \(\lambda>1\) sirven para leer los ejes, pero explican solo `r pct(inercia_4, 2)` de la inercia. Para segmentar se prioriza conservar la mayor cantidad de información: las 30 dimensiones acumulan `r pct(inercia_30, 2)`. El 11 % restante corresponde a ejes de baja inercia que el AFM no guardó y que no cambian la estructura de los grupos.
+
+No se estandarizan las dimensiones una por una: eso daría el mismo peso a ejes de ruido y alteraría la distancia del AFM.
+
+# 3. Preagrupamiento
+
+| Indicador | Valor |
+|---|---:|
+| Anuncios | `r ent(n)` |
+| Pares de distancias | `r ent(n * (n - 1) / 2)` |
+| Preagrupamiento en miles de grupos | No |
+
+No se realiza un k-means de preagrupamiento. La base tiene `r ent(n)` anuncios, no millones; Ward directo sobre la matriz completa es viable. El preagrupamiento se reserva para bases mucho más grandes o para entornos con memoria insuficiente, que no es el caso.
+
+# 4. Agrupamiento jerárquico de Ward
+
+El índice de agregación de Ward entre dos grupos $A$ y $B$, con pesos $p_A$ y $p_B$ y centros $g_A$ y $g_B$, es
+
+$$
+\frac{p_A\,p_B}{p_A+p_B}\,d^2(g_A,g_B).
+$$
+
+Entre dos anuncios con peso uniforme $1/n$ se reduce a $d^2(i,i')/(2n)$. Se aplica Ward sobre las distancias euclídeas en las 30 dimensiones. Se usa `hclust` con `ward.D2` para conservar el índice de agregación en su escala original; `FactoClass::ward.cluster` normaliza las alturas y se reserva aquí para la caracterización.
+
+```{r}
+#| label: ward
+#| echo: true
+#| code-fold: true
+
+d_anuncios <- dist(coord)
+
+# hclust con Ward.D2 devuelve el índice de agregación en su escala original.
+# FactoClass normaliza las alturas; por eso se usa hclust para identificar el
+# salto del corte y FactoClass::cluster.carac para la caracterización.
+hcl_anuncios <- hclust(d_anuncios, method = "ward.D2")
+
+coph <- stats::cor(
+  as.vector(d_anuncios),
+  as.vector(stats::cophenetic(hcl_anuncios))
+)
+```
+
+La correlación cofenética es **`r fmt(coph, 3)`**. Ward reproduce aproximadamente la mitad de la estructura de distancias: el dendrograma es una simplificación útil, no una representación exacta de todas las distancias entre anuncios.
+
+```{r}
+#| label: arbol
+#| echo: true
+#| code-fold: true
+
+# Segmentos del dendrograma a partir de la matriz de fusiones (merge), las
+# alturas (height) y el orden de las hojas (order) del objeto hclust.
+n_hojas  <- length(hcl_anuncios$order)
+pos_hoja <- integer(n_hojas)
+pos_hoja[hcl_anuncios$order] <- seq_len(n_hojas)
+
+n_fus  <- nrow(hcl_anuncios$merge)
+x_nodo <- numeric(n_fus)
+x_a <- x_b <- h_a <- h_b <- numeric(n_fus)
+
+for (i in seq_len(n_fus)) {
+  a <- hcl_anuncios$merge[i, 1]
+  b <- hcl_anuncios$merge[i, 2]
+  x_a[i] <- if (a < 0) pos_hoja[-a] else x_nodo[a]
+  x_b[i] <- if (b < 0) pos_hoja[-b] else x_nodo[b]
+  h_a[i] <- if (a < 0) 0 else hcl_anuncios$height[a]
+  h_b[i] <- if (b < 0) 0 else hcl_anuncios$height[b]
+  x_nodo[i] <- (x_a[i] + x_b[i]) / 2
+}
+
+d_arbol <- data.frame(
+  x    = c(x_a, x_a, x_b),
+  xend = c(x_b, x_a, x_b),
+  y    = c(hcl_anuncios$height, h_a, h_b),
+  yend = rep(hcl_anuncios$height, 3)
+)
+
+p_arbol <- ggplot2::ggplot(
+  d_arbol,
+  ggplot2::aes(x = x, y = y, xend = xend, yend = yend)
+) +
+  ggplot2::geom_segment(colour = "#2e7d9a", linewidth = 0.25) +
+  ggplot2::labs(x = NULL, y = "Índice de agregación") +
+  tema_u() +
+  ggplot2::theme(
+    axis.text.x = ggplot2::element_blank(),
+    panel.grid.major.x = ggplot2::element_blank()
+  )
+```
+
+```{r}
+#| label: fig-arbol
+#| echo: false
+#| fig-cap: "Dendrograma de Ward sobre los 14.442 anuncios en las 30 dimensiones del AFM."
+
+p_arbol
+```
+
+Los índices de agregación caen de forma gradual. Las primeras fusiones cuestan más de 100 unidades y las últimas se acercan a 37; no hay una separación única evidente. El corte se decide en la sección siguiente con el gráfico de los últimos saltos.
+
+# 5. Corte del árbol y número de grupos
+
+```{r}
+#| label: indices
+#| echo: true
+#| code-fold: true
+
+m_indices <- 30
+
+d_indices <- data.frame(
+  grupos = 2:(m_indices + 1),
+  indice = sort(hcl_anuncios$height, decreasing = TRUE)[seq_len(m_indices)]
+)
+
+p_indices <- ggplot2::ggplot(
+  d_indices,
+  ggplot2::aes(x = factor(grupos), y = indice)
+) +
+  ggplot2::geom_col(fill = "#2e7d9a", width = 0.7) +
+  ggplot2::labs(
+    x = "Número de grupos de la partición",
+    y = "Índice de agregación"
+  ) +
+  tema_u()
+```
+
+```{r}
+#| label: corte
+#| echo: true
+#| code-fold: true
+
+h_top <- sort(hcl_anuncios$height, decreasing = TRUE)[seq_len(m_indices)]
+saltos <- -diff(h_top)
+
+# El salto i separa la fusión que deja i+1 grupos de la que deja i grupos;
+# por eso el número de grupos del corte es i + 1.
+k_salto <- which.max(saltos) + 1L
+salto_max <- saltos[k_salto - 1L]
+corte <- mean(h_top[c(k_salto - 1L, k_salto)])
+
+grupos_ward <- cutree(hcl_anuncios, k = k_salto)
+stopifnot(length(unique(grupos_ward)) == k_salto)
+
+linea_corte <- ggplot2::geom_hline(
+  yintercept = corte, linetype = "dashed",
+  colour = "#dc2626", linewidth = 0.6
+)
+```
+
+```{r}
+#| label: fig-corte
+#| echo: false
+#| layout-ncol: 2
+#| fig-cap: "Corte del árbol de Ward en el mayor salto de los índices de agregación (línea roja)."
+#| fig-subcap:
+#|   - "Dendrograma de los anuncios en las 30 dimensiones del AFM."
+#|   - "Índices de agregación de las últimas 30 fusiones."
+
+p_arbol + linea_corte
+p_indices + linea_corte
+```
+
+El mayor salto es **`r fmt(salto_max, 2)`**, entre los cortes que dejan `r k_salto` y `r k_salto - 1` grupos. Se corta en **`r fmt(corte, 2)`** y se obtienen **`r k_salto` grupos**. El salto siguiente es menor, así que no se justifica un corte más fino.
+
+```{r}
+#| label: candidatos
+#| echo: false
+
+k_candidatos <- 9:12
+
+candidatos <- purrr::map_dfr(k_candidatos, function(k) {
+  g <- cutree(hcl_anuncios, k = k)
+  inercia <- sum(vapply(sort(unique(g)), function(z) {
+    X <- coord[g == z, , drop = FALSE]
+    sum(sweep(X, 2, colMeans(X))^2)
+  }, numeric(1)))
+  sil <- cluster::silhouette(g, d_anuncios)
+  tibble::tibble(
+    k = k,
+    `Tamaño mínimo` = min(table(g)),
+    `Tamaño máximo` = max(table(g)),
+    `Inercia intragrupo` = inercia,
+    `Silueta media` = mean(sil[, 3])
+  )
+})
+
+sil_10 <- candidatos[["Silueta media"]][candidatos$k == 10]
+sil_11 <- candidatos[["Silueta media"]][candidatos$k == 11]
+sil_12 <- candidatos[["Silueta media"]][candidatos$k == 12]
+
+candidatos |>
+  dplyr::mutate(
+    `Tamaño mínimo` = ent(`Tamaño mínimo`),
+    `Tamaño máximo` = ent(`Tamaño máximo`),
+    `Inercia intragrupo` = fmt(`Inercia intragrupo`, 0),
+    `Silueta media` = fmt(`Silueta media`, 3),
+    Decisión = dplyr::if_else(k == k_salto, "Corte elegido", "")
+  ) |>
+  knitr::kable(
+    col.names = c("k", "Tamaño mínimo", "Tamaño máximo",
+                  "Inercia intragrupo", "Silueta media", "Decisión"),
+    align = c("r", "r", "r", "r", "r", "l"),
+    caption = "Comparación de cortes cercanos al salto principal"
+  )
+```
+
+La tabla confirma la decisión: `k = 10` es el corte del mayor salto. `k = 11` divide el grupo mayor, pero la silueta de Ward no mejora (`r fmt(sil_11, 3)` frente a `r fmt(sil_10, 3)`); `k = 12` la mejora levemente (`r fmt(sil_12, 3)`) a costa de un grupo más. El documento conserva **10 grupos** por parsimonia y porque el corte es el más natural.
+
+```{r}
+#| label: tamanos-ward
+#| echo: false
+
+tibble::tibble(
+  Grupo = sort(unique(grupos_ward)),
+  n = as.vector(table(grupos_ward))
+) |>
+  dplyr::mutate(`%` = 100 * n / sum(n)) |>
+  dplyr::mutate(
+    n = ent(n),
+    `%` = pct(`%`, 1)
+  ) |>
+  knitr::kable(
+    col.names = c("Grupo", "n", "%"),
+    align = c("r", "r", "r"),
+    caption = "Tamaño de los grupos antes de la consolidación"
+  )
+```
+
+El grupo mayor tiene 5.075 anuncios (35,1 %). Es un grupo base que se refinará con K-means; no se fuerza un corte adicional solo para reducirlo.
+
+# 6. Consolidación con K-means
+
+Ward es irreversible: una asignación errónea no se corrige después. Se consolida la partición con K-means, usando como centros iniciales los centros de gravedad de los 10 grupos de Ward.
+
+```{r}
+#| label: kmeans
+#| echo: true
+#| code-fold: true
+
+centros_ward <- rowsum(coord, grupos_ward) /
+  as.vector(table(grupos_ward))
+
+set.seed(2026)
+km <- kmeans(coord, centers = centros_ward, iter.max = 50)
+grupos_kmeans <- km$cluster
+```
+
+```{r}
+#| label: resumen-grupos
+#| echo: true
+#| code-fold: true
+
+generar_clus_summ <- function(datos, modelo_km) {
+  datos <- as.matrix(datos)
+  n <- nrow(datos)
+  k <- length(modelo_km$size)
+
+  centro_global <- colMeans(datos)
+  size <- modelo_km$size
+  weight <- size / n
+  inertia <- modelo_km$withinss / n
+
+  dist_2 <- apply(modelo_km$centers, 1, function(c) {
+    sum((c - centro_global)^2)
+  })
+
+  tabla <- data.frame(
+    Size = size,
+    Inertia = inertia,
+    Weight = weight,
+    Dist_2 = dist_2,
+    row.names = paste0("Clus.", 1:k)
+  )
+
+  inercia_total <- sum(sweep(datos, 2, centro_global, "-")^2) / n
+
+  fila_total <- data.frame(
+    Size = sum(size),
+    Inertia = inercia_total,
+    Weight = sum(weight),
+    Dist_2 = NA,
+    row.names = "TOTAL"
+  )
+
+  round(rbind(tabla, fila_total), 4)
+}
+
+clus_summ_km <- generar_clus_summ(coord, km)
+
+tibble::tibble(
+  Grupo = rownames(clus_summ_km),
+  Tamaño = ent(clus_summ_km$Size),
+  Inercia = fmt(clus_summ_km$Inertia, 4),
+  Peso = fmt(clus_summ_km$Weight, 4),
+  `Distancia² al centro global` = fmt(clus_summ_km$Dist_2, 4)
+) |>
+  knitr::kable(
+    align = c("l", "r", "r", "r", "r"),
+    caption = "Resumen de los grupos consolidados con K-means"
+  )
+```
+
+```{r}
+#| label: cambios-consolidacion
+#| echo: true
+#| code-fold: true
+
+inercia_grupos <- function(grupos) {
+  vapply(sort(unique(grupos)), function(k) {
+    X <- coord[grupos == k, , drop = FALSE]
+    sum(sweep(X, 2, colMeans(X))^2) / n
+  }, numeric(1))
+}
+
+cambios_grupos <- data.frame(
+  Bef.Size    = as.vector(table(grupos_ward)),
+  Aft.Size    = as.vector(km$size),
+  Bef.Inertia = inercia_grupos(grupos_ward),
+  Aft.Inertia = as.vector(km$withinss) / n
+)
+
+inercia_ward <- sum(cambios_grupos$Bef.Inertia)
+inercia_km  <- sum(km$withinss) / n
+reduccion   <- 100 * (1 - inercia_km / inercia_ward)
+n_cambios   <- sum(grupos_ward != grupos_kmeans)
+pct_cambios <- 100 * n_cambios / n
+
+cambios <- rbind(cambios_grupos, colSums(cambios_grupos))
+
+tibble::tibble(
+  Grupo = c(seq_len(nrow(cambios) - 1), "TOTAL"),
+  `Tamaño antes`    = ent(cambios$Bef.Size),
+  `Tamaño después`  = ent(cambios$Aft.Size),
+  `Inercia antes`   = fmt(cambios$Bef.Inertia, 3),
+  `Inercia después` = fmt(cambios$Aft.Inertia, 3)
+) |>
+  knitr::kable(
+    align = c("l", "r", "r", "r", "r"),
+    caption = "Cambios en el proceso de consolidación"
+  )
+```
+
+```{r}
+#| label: diferencias-consolidacion
+#| echo: true
+#| code-fold: true
+
+con_signo <- function(x, digitos) {
+  r <- round(x, digitos)
+  signo <- ifelse(r > 0, "+", ifelse(r < 0, "−", ""))
+  paste0(signo, fmt(abs(r), digitos))
+}
+
+g <- seq_len(nrow(cambios) - 1)
+
+disp_antes   <- cambios$Bef.Inertia[g] * n / cambios$Bef.Size[g]
+disp_despues <- cambios$Aft.Inertia[g] * n / cambios$Aft.Size[g]
+
+tibble::tibble(
+  Grupo = g,
+  `Δ tamaño`  = con_signo(cambios$Aft.Size[g] - cambios$Bef.Size[g], 0),
+  `Δ inercia` = con_signo(cambios$Aft.Inertia[g] - cambios$Bef.Inertia[g], 3),
+  `Inercia media por anuncio (antes → después)` =
+    paste0(fmt(disp_antes, 2), " → ", fmt(disp_despues, 2))
+) |>
+  knitr::kable(
+    align = c("l", "r", "r", "r"),
+    caption = "Diferencias de tamaño e inercia por grupo tras la consolidación"
+  )
+```
+
+La consolidación reduce la inercia intragrupo de `r fmt(inercia_ward, 2)` a `r fmt(inercia_km, 2)` (**`r pct(reduccion, 1)`**). Reasigna `r ent(n_cambios)` anuncios (`r pct(pct_cambios, 1)`) y reduce el grupo mayor de 5.075 a `r ent(max(km$size))` anuncios. La ganancia es moderada: Ward ya había encontrado una estructura razonable, y K-means la pule sin cambiarla.
+
+# 7. Caracterización de los grupos
+
+```{r}
+#| label: etiquetas
+#| echo: false
+
+etiquetas_grupos <- c(
+  `1`  = "Premium: tarifa alta",
+  `2`  = "Sin nombre y sin vacunar",
+  `3`  = "Rescatistas grandes, perros",
+  `4`  = "Sexo mixto, sin vacunar",
+  `5`  = "Salud sin confirmar",
+  `6`  = "Rescatistas medios",
+  `7`  = "Tarifa baja, gatos",
+  `8`  = "Gatos gratuitos, base",
+  `9`  = "Estado 41327, perros",
+  `10` = "Otros estados, perros"
+)
+
+datos_afm$Segmento <- factor(
+  etiquetas_grupos[as.character(grupos_kmeans)],
+  levels = unname(etiquetas_grupos)
+)
+
+vars_quali <- vars_activas[
+  purrr::map_lgl(datos_afm[vars_activas], is.factor)
+]
+
+caracterizacion <- FactoClass::cluster.carac(
+  as.data.frame(datos_afm[vars_quali]),
+  grupos_kmeans,
+  "nominales",
+  v.lim = 3.29,
+  dn = 3,
+  dm = 3,
+  neg = FALSE
+)
+```
+
+::: {.panel-tabset}
+
+```{r}
+#| label: caracterizacion-cuali
+#| results: asis
+#| echo: false
+
+for (i in seq_along(caracterizacion)) {
+  tabla_grupo <- tibble::rownames_to_column(
+    as.data.frame(caracterizacion[[i]]),
+    var = "Categoria"
+  ) |>
+    tibble::as_tibble()
+
+  tabla_grupo$Categoria <- sub(
+    "^([^.]*)\\.\\1",
+    "\\1",
+    tabla_grupo$Categoria,
+    perl = TRUE
+  )
+  tabla_grupo$Categoria <- sub("\\.", ": ", tabla_grupo$Categoria)
+
+  tabla_grupo <- tabla_grupo[, c(
+    "Categoria",
+    setdiff(names(tabla_grupo), c("Categoria", "p.Value"))
+  )]
+
+  tabla_grupo <- tabla_grupo[order(-tabla_grupo$Test.Value), ]
+
+  cat(
+    "\n## Grupo ", i, ": ", etiquetas_grupos[i], "\n\n",
+    sep = ""
+  )
+
+  print(knitr::kable(
+    tabla_grupo,
+    caption = paste("Caracterización del grupo", i),
+    row.names = FALSE
+  ))
+
+  cat("\n\n")
+}
+```
+:::
+
+```{r}
+#| label: caracterizacion-quanti
+#| echo: false
+
+vars_quant_carac <- c(
+  "Age", "Quantity", "PhotoAmt", "total_labels_0",
+  "sentiment_score", "sentiment_magnitude", "desc_char_len"
+)
+
+resumen_quant <- datos_afm |>
+  dplyr::mutate(Cluster = grupos_kmeans) |>
+  dplyr::group_by(Cluster, Segmento) |>
+  dplyr::summarise(
+    n = dplyr::n(),
+    dplyr::across(
+      dplyr::all_of(vars_quant_carac),
+      ~ stats::median(.x, na.rm = TRUE)
+    ),
+    .groups = "drop"
+  ) |>
+  dplyr::arrange(Cluster)
+
+resumen_quant |>
+  dplyr::mutate(
+    dplyr::across(
+      dplyr::all_of(vars_quant_carac),
+      ~ fmt(.x, 1)
+    )
+  ) |>
+  knitr::kable(
+    col.names = c(
+      "Grupo", "Segmento", "n", "Edad (meses)", "Cantidad",
+      "Fotos", "Etiquetas", "Sentimiento", "Intensidad", "Longitud"
+    ),
+    align = c("r", "l", "r", rep("r", 7)),
+    caption = "Medianas de las variables cuantitativas por grupo"
+  )
+```
+
+```{r}
+#| label: adopcion-grupos
+#| echo: false
+
+adopcion_tab <- datos_afm |>
+  dplyr::mutate(Cluster = grupos_kmeans) |>
+  dplyr::count(Cluster, Adopcion) |>
+  dplyr::group_by(Cluster) |>
+  dplyr::mutate(`%` = 100 * n / sum(n)) |>
+  dplyr::ungroup() |>
+  dplyr::select(Cluster, Adopcion, `%`) |>
+  tidyr::pivot_wider(
+    names_from = Adopcion,
+    values_from = `%`,
+    values_fill = 0
+  ) |>
+  dplyr::mutate(
+    Segmento = etiquetas_grupos[as.character(Cluster)],
+    .after = Cluster
+  ) |>
+  dplyr::arrange(Cluster)
+
+adopcion_tab |>
+  dplyr::mutate(
+    dplyr::across(
+      dplyr::all_of(levels(datos_afm$Adopcion)),
+      ~ fmt(.x, 1)
+    )
+  ) |>
+  dplyr::select(
+    Segmento,
+    dplyr::all_of(levels(datos_afm$Adopcion))
+  ) |>
+  knitr::kable(
+    align = c("l", rep("r", length(levels(datos_afm$Adopcion)))),
+    caption = "Distribución de la velocidad de adopción por grupo (%)"
+  )
+```
+
+La caracterización muestra dos tipos de grupos:
+
+- **Grupos operativos:** tarifa (`1`, `7`), volumen del rescatista (`3`, `6`), estado (`9`, `10`) y salud incierta (`5`). Son segmentos muy nítidos porque las variables administrativas tienen categorías casi deterministas.
+- **Grupos de perfil del animal:** sexo mixto y color (`4`), animales sin nombre (`2`) y el grupo base de gatos gratuitos (`8`).
+
+Las diferencias cuantitativas son más suaves que las cualitativas: la edad, la cantidad, las fotos y la longitud del relato cambian entre grupos, pero sin separaciones extremas. `AdoptionSpeed` no participa en la construcción de los grupos; su distribución se usa solo como lectura externa.
+
+# 8. Proyección y reflexiones finales
+
+```{r}
+#| label: metricas-particion
+#| echo: false
+
+sil <- cluster::silhouette(grupos_kmeans, d_anuncios)
+sil_media <- mean(sil[, 3])
+
+sil_tab <- tibble::tibble(
+  Cluster = as.integer(sil[, 1]),
+  Silueta = sil[, 3]
+) |>
+  dplyr::group_by(Cluster) |>
+  dplyr::summarise(
+    n = dplyr::n(),
+    Silueta = mean(Silueta),
+    .groups = "drop"
+  ) |>
+  dplyr::mutate(
+    Segmento = etiquetas_grupos[as.character(Cluster)],
+    .after = Cluster
+  )
+
+inercia_total_30 <- sum(scale(coord, scale = FALSE)^2) / n
+inercia_within   <- sum(km$withinss) / n
+entre_pct        <- 100 * (1 - inercia_within / inercia_total_30)
+```
+
+```{r}
+#| label: tabla-silueta
+#| echo: false
+
+sil_tab |>
+  dplyr::mutate(
+    n = ent(n),
+    Silueta = fmt(Silueta, 3)
+  ) |>
+  knitr::kable(
+    col.names = c("Grupo", "Segmento", "n", "Silueta media"),
+    align = c("r", "l", "r", "r"),
+    caption = "Silueta media por grupo"
+  )
+```
+
+La silueta media es **`r fmt(sil_media, 3)`**: los grupos se solapan y no hay fronteras naturales. La partición explica **`r pct(entre_pct, 1)`** de la inercia de las 30 dimensiones. Es una segmentación descriptiva, no una clasificación con grupos separados.
+
+```{r}
+#| label: proyeccion
+#| echo: false
+#| layout-ncol: 2
+#| fig-cap: "Proyección de los grupos sobre los planos factoriales del AFM."
+#| fig-subcap:
+#|   - "Dim 1–2."
+#|   - "Dim 1–3."
+
+d_ind <- data.frame(
+  Dim.1 = coord[, 1],
+  Dim.2 = coord[, 2],
+  Dim.3 = coord[, 3],
+  Cluster = factor(grupos_kmeans),
+  Segmento = datos_afm$Segmento
+)
+
+centroides <- d_ind |>
+  dplyr::group_by(Segmento) |>
+  dplyr::summarise(
+    Dim.1 = mean(Dim.1),
+    Dim.2 = mean(Dim.2),
+    Dim.3 = mean(Dim.3),
+    Cluster = dplyr::first(Cluster),
+    .groups = "drop"
+  )
+
+p12 <- ggplot2::ggplot(
+  d_ind,
+  ggplot2::aes(x = Dim.1, y = Dim.2, colour = Segmento)
+) +
+  ggplot2::geom_hline(yintercept = 0, colour = "grey85", linewidth = 0.4) +
+  ggplot2::geom_vline(xintercept = 0, colour = "grey85", linewidth = 0.4) +
+  ggplot2::geom_point(alpha = 0.18, size = 0.7) +
+  ggplot2::geom_point(
+    data = centroides, shape = 18, size = 3.2, colour = "black"
+  ) +
+  ggrepel::geom_label_repel(
+    data = centroides,
+    ggplot2::aes(label = as.character(Cluster)),
+    size = 3.1, seed = 2026, max.overlaps = 20,
+    show.legend = FALSE
+  ) +
+  ggplot2::scale_colour_brewer(palette = "Paired") +
+  ggplot2::guides(
+    colour = ggplot2::guide_legend(ncol = 2, byrow = TRUE)
+  ) +
+  ggplot2::labs(
+    title = "Grupos en Dim 1–2",
+    subtitle = "Puntos: anuncios; etiquetas: centroides de grupo",
+    x = "Dim 1", y = "Dim 2", colour = NULL
+  ) +
+  tema_u() +
+  ggplot2::theme(legend.text = ggplot2::element_text(size = 9))
+
+p13 <- ggplot2::ggplot(
+  d_ind,
+  ggplot2::aes(x = Dim.1, y = Dim.3, colour = Segmento)
+) +
+  ggplot2::geom_hline(yintercept = 0, colour = "grey85", linewidth = 0.4) +
+  ggplot2::geom_vline(xintercept = 0, colour = "grey85", linewidth = 0.4) +
+  ggplot2::geom_point(alpha = 0.18, size = 0.7) +
+  ggplot2::geom_point(
+    data = centroides, shape = 18, size = 3.2, colour = "black"
+  ) +
+  ggrepel::geom_label_repel(
+    data = centroides,
+    ggplot2::aes(label = as.character(Cluster)),
+    size = 3.1, seed = 2026, max.overlaps = 20,
+    show.legend = FALSE
+  ) +
+  ggplot2::scale_colour_brewer(palette = "Paired") +
+  ggplot2::guides(
+    colour = ggplot2::guide_legend(ncol = 2, byrow = TRUE)
+  ) +
+  ggplot2::labs(
+    title = "Grupos en Dim 1–3",
+    subtitle = "Puntos: anuncios; etiquetas: centroides de grupo",
+    x = "Dim 1", y = "Dim 3", colour = NULL
+  ) +
+  tema_u() +
+  ggplot2::theme(legend.text = ggplot2::element_text(size = 9))
+
+p12
+p13
+```
+
+La proyección confirma la lectura: los grupos se ordenan por bloques, pero se solapan en el centro. Los grupos operativos se separan mejor porque sus categorías son casi deterministas; los grupos de perfil del animal se mezclan más.
+
+**Reflexiones finales.**
+
+- **Partición.** Los 10 grupos tienen tamaños entre `r ent(min(km$size))` y `r ent(max(km$size))`; el mayor concentra `r pct(100 * max(km$size) / n, 1)`. La silueta baja y la correlación cofenética moderada indican que la estructura es difusa.
+- **Segmentación.** La partición está dominada por variables operativas (`Tarifa`, `Volumen_rescatista`, `Estado`). No debe leerse como una tipología “natural” de animales, sino como perfiles de publicación.
+- **Caracterización.** Las categorías cualitativas separan bien los grupos; las cuantitativas aportan matices. La edad, la cantidad y la riqueza del anuncio no generan cortes tan nítidos como la tarifa o el estado.
+- **Reconocimiento de patrones.** Hay patrones claros de publicación (gratis/paid, rescatista grande/pequeño, estado), pero los límites entre grupos son graduales. El AFM y el agrupamiento describen; no clasifican individuos nuevos con alta certeza.
+- **Minería de datos.** El pipeline es reproducible y deja trazabilidad entre AFM, distancias, Ward y K-means. Las limitaciones principales son la eliminación de 551 anuncios (91,65 % gatos), los faltantes de sentimiento y la definición de los bloques del AFM.
+
+# 9. Resumen ejecutivo
+
+```{r}
+#| label: resumen-ejecutivo
+#| echo: false
+
+perfil_accion <- tibble::tibble(
+  Cluster = 1:10,
+  Perfil = c(
+    "Tarifa >50, otras razas, vacunados y esterilizados",
+    "Sin nombre, no vacunados, sexo mixto, rescatista de 1 anuncio",
+    "Rescatistas >50, perros, raza 307, vacunados",
+    "Sexo mixto, color negro, no vacunados",
+    "Salud sin confirmar, mayoría de un solo anuncio",
+    "Rescatistas de 21–50, gratis, tamaño mediano",
+    "Tarifa 1–50, gatos, rescatistas de 6–20",
+    "Gatos gratuitos, rescatistas de 2–20, con nombre",
+    "Estado 41327, perros, rescatistas >50",
+    "Otros estados, perros, gratis"
+  ),
+  Accion = c(
+    "Mantener diferenciación; revisar si la tarifa alta limita la adopción.",
+    "Completar nombre y estado sanitario; priorizar vacunación.",
+    "Documentar y replicar las prácticas de los rescatistas grandes.",
+    "Reforzar información sanitaria y de esterilización.",
+    "Priorizar la confirmación de salud: concentra no adopción.",
+    "Estandarizar la publicación y la información del animal.",
+    "Revisar tarifa y esterilización en gatos de tarifa baja.",
+    "Segmento base: mejorar diferenciación y calidad del anuncio.",
+    "Revisar la oferta local y el perfil de los anuncios.",
+    "Adaptar la comunicación y la oferta por región."
+  )
+)
+
+resumen <- datos_afm |>
+  dplyr::mutate(Cluster = grupos_kmeans) |>
+  dplyr::group_by(Cluster, Segmento) |>
+  dplyr::summarise(
+    n = dplyr::n(),
+    `%` = 100 * dplyr::n() / nrow(datos_afm),
+    `Sin adopción` = 100 * mean(Adopcion == "Sin adopción"),
+    `≤7 días` = 100 * mean(Adopcion %in% c("Mismo día", "1–7 días")),
+    .groups = "drop"
+  ) |>
+  dplyr::left_join(perfil_accion, by = "Cluster") |>
+  dplyr::arrange(dplyr::desc(n))
+
+resumen |>
+  dplyr::mutate(
+    n = ent(n),
+    `%` = pct(`%`, 1),
+    `Sin adopción` = pct(`Sin adopción`, 1),
+    `≤7 días` = pct(`≤7 días`, 1)
+  ) |>
+  dplyr::select(
+    Segmento, n, `%`, `Sin adopción`, `≤7 días`, Perfil, Accion
+  ) |>
+  knitr::kable(
+    col.names = c("Segmento", "n", "%", "Sin adopción", "≤7 días",
+                  "Perfil", "Acción sugerida"),
+    align = c("l", "r", "r", "r", "r", "l", "l"),
+    caption = "Resumen ejecutivo de los segmentos"
+  )
+```
+
+**Conclusiones para la entidad contratante.**
+
+- La base se segmenta en **10 grupos** con perfiles de publicación reconocibles. El grupo base de gatos gratuitos concentra cerca de un tercio de los anuncios.
+- Los **rescatistas grandes con perros** muestran la adopción más rápida; los grupos de **salud sin confirmar** y **Estado 41327** concentran la mayor proporción de anuncios sin adopción.
+- La segmentación es **descriptiva y operativa**: sirve para priorizar revisión de anuncios, completar información y diseñar campañas, no para predecir la adopción de un anuncio individual.
+- La separación entre grupos es moderada (silueta `r fmt(sil_media, 3)`); conviene usar los segmentos como guía, no como fronteras rígidas.
+- La calidad de los datos condiciona la lectura: se excluyeron 551 anuncios (91,65 % gatos) por falta de sentimiento. Completar esa información es la mejora más directa para futuras versiones.
+
+```{r}
+#| label: guardar-agrupamiento-afm
+#| include: false
+#| echo: false
+
+asignaciones <- tibble::tibble(
+  PetID = rownames(coord),
+  Cluster = grupos_kmeans,
+  Segmento = as.character(datos_afm$Segmento)
+)
+
+saveRDS(
+  list(
+    grupos_ward = grupos_ward,
+    grupos_kmeans = grupos_kmeans,
+    asignaciones = asignaciones,
+    etiquetas = etiquetas_grupos,
+    km = km[c("cluster", "centers", "size", "withinss")],
+    clus_summ = clus_summ_km,
+    cambios = cambios,
+    silueta = sil_tab,
+    silueta_media = sil_media,
+    inercia_total = inercia_total_30,
+    inercia_within = inercia_within,
+    entre_pct = entre_pct,
+    coph = coph
+  ),
+  here::here("data", "agrupamiento_afm_resultados.rds")
+)
+```

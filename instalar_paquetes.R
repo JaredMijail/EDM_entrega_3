@@ -13,7 +13,7 @@
 
 paquetes <- c(
   "tidyverse", "here", "knitr", "rmarkdown",
-  "FactoMineR", "factoextra", "ggrepel"
+  "FactoMineR", "factoextra", "FactoClass", "ggrepel"
 )
 
 instalados <- rownames(installed.packages())

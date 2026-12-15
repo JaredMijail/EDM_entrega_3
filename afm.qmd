@@ -1,0 +1,1229 @@
+---
+title: "AFM: Análisis factorial múltiple"
+subtitle: "Análisis por bloques temáticos del conjunto PetFinder enriquecido"
+---
+
+```{r}
+#| label: setup
+#| include: false
+source(here::here("_setup.R"))
+
+datos_raw <- readr::read_csv(
+  here::here("data", "petfinder_enriquecido_final.csv"),
+  show_col_types = FALSE
+)
+
+# El volumen del rescatista se calcula sobre la base completa: describe cuántos
+# anuncios publica cada rescatista, no cuántos quedan después del filtrado.
+datos_raw <- datos_raw |>
+  dplyr::add_count(RescuerID, name = "n_anuncios_rescuer")
+```
+
+Este documento construye un **Análisis Factorial Múltiple (AFM)** sobre la base enriquecida de PetFinder.my. A diferencia del ACM, que discretiza todas las variables, el AFM conserva las cuantitativas en su escala original y organiza las variables en **bloques temáticos** que se ponderan por igual. El objetivo es describir qué dimensiones estructuran los anuncios y cuánto aporta cada bloque a esa estructura, sin usar `AdoptionSpeed` para construir los ejes.
+
+# 1. Metodología
+
+## 1.1 Unidad de análisis y alcance
+
+La unidad de observación es el **anuncio** (`PetID`), no el animal ni el rescatista. El AFM es una técnica descriptiva: descompone la inercia de una tabla mixta y representa las asociaciones entre bloques, variables y categorías en pocas dimensiones. No prueba hipótesis ni estima efectos causales.
+
+## 1.2 Reglas de tratamiento
+
+1.  **Casos completos:** se eliminan los anuncios con valores faltantes en las variables del AFM. No se imputa.
+2.  **Faltantes estructurales:** los anuncios sin foto se conservan; `total_labels` y `total_colors` se codifican como 0 porque no hay imagen que etiquetar. No es un valor desconocido.
+3.  **Categorías raras:** toda categoría cualitativa con frecuencia relativa menor al 5 % se agrupa en `Otras` o se fusiona con la categoría adyacente. La regla no se aplica a las cuantitativas, que no se discretizan.
+4.  **Cuantitativas:** se transforman con `log1p` cuando la distribución tiene cola derecha fuerte. La excepción es `Fee`, que se trata como cualitativa por su cero-inflación.
+5.  **Redundancia:** las variables casi deterministas de otras se dejan como suplementarias o se excluyen para no duplicar el peso de un mismo constructo.
+6.  **Verificación:** ninguna categoría activa cualitativa debe quedar por debajo del 5 %; la matriz activa no debe tener valores perdidos.
+
+# 2. Auditoría y preparación de los datos
+
+## 2.1 Casos completos
+
+```{r}
+#| label: casos-completos
+#| echo: true
+#| code-fold: true
+
+datos_afm <- datos_raw |>
+  dplyr::filter(
+    !is.na(sentiment_score),
+    !is.na(sentiment_magnitude)
+  ) |>
+  dplyr::mutate(
+    # Ceros estructurales: sin foto no hay etiquetas ni colores que contar.
+    total_labels_0 = dplyr::if_else(PhotoAmt == 0, 0, total_labels),
+    total_colors_0 = dplyr::if_else(PhotoAmt == 0, 0, total_colors),
+    Volumen_rescatista = factor(
+      dplyr::case_when(
+        n_anuncios_rescuer == 1 ~ "1 anuncio",
+        n_anuncios_rescuer <= 5 ~ "2–5",
+        n_anuncios_rescuer <= 20 ~ "6–20",
+        n_anuncios_rescuer <= 50 ~ "21–50",
+        TRUE ~ ">50"
+      ),
+      levels = c("1 anuncio", "2–5", "6–20", "21–50", ">50")
+    )
+  )
+
+n_afm <- nrow(datos_afm)
+n_excluidos <- nrow(datos_raw) - n_afm
+```
+
+Se eliminan `r ent(n_excluidos)` anuncios (`r pct(100 * n_excluidos / nrow(datos_raw), 2)` de la base) por falta de sentimiento. La base del AFM queda con **`r ent(n_afm)` anuncios**.
+
+Esta eliminación no es aleatoria. Los anuncios excluidos son mayoritariamente gatos y tienen menor cobertura de salud:
+
+```{r}
+#| label: comparacion-casos
+#| echo: false
+
+datos_excluidos <- datos_raw |>
+  dplyr::filter(is.na(sentiment_score) | is.na(sentiment_magnitude))
+
+prop <- function(x, cond) 100 * mean(cond)
+
+comparacion <- tibble::tibble(
+  Indicador = c(
+    "Gatos (%)", "Perros (%)",
+    "Vacunado: sí (%)", "Esterilizado: sí (%)",
+    "Sin adopción (%)", "Edad media (meses)",
+    "Longitud mediana (caracteres)"
+  ),
+  Retenidos = c(
+    prop(datos_afm$Type, datos_afm$Type == "Cat"),
+    prop(datos_afm$Type, datos_afm$Type == "Dog"),
+    prop(datos_afm$Vaccinated, datos_afm$Vaccinated == "Yes"),
+    prop(datos_afm$Sterilized, datos_afm$Sterilized == "Yes"),
+    prop(datos_afm$AdoptionSpeed, datos_afm$AdoptionSpeed == "NoAdoption"),
+    mean(datos_afm$Age),
+    median(datos_afm$desc_char_len)
+  ),
+  Eliminados = c(
+    prop(datos_excluidos$Type, datos_excluidos$Type == "Cat"),
+    prop(datos_excluidos$Type, datos_excluidos$Type == "Dog"),
+    prop(datos_excluidos$Vaccinated, datos_excluidos$Vaccinated == "Yes"),
+    prop(datos_excluidos$Sterilized, datos_excluidos$Sterilized == "Yes"),
+    prop(datos_excluidos$AdoptionSpeed, datos_excluidos$AdoptionSpeed == "NoAdoption"),
+    mean(datos_excluidos$Age),
+    median(datos_excluidos$desc_char_len)
+  )
+)
+
+comparacion |>
+  dplyr::mutate(
+    Retenidos = fmt(Retenidos, 2),
+    Eliminados = fmt(Eliminados, 2)
+  ) |>
+  knitr::kable(
+    col.names = c(
+      "Indicador",
+      paste0("Retenidos (", ent(n_afm), ")"),
+      paste0("Eliminados (", ent(n_excluidos), ")")
+    ),
+    align = c("l", "r", "r"),
+    caption = "Comparación entre anuncios retenidos y eliminados"
+  )
+```
+
+Los 551 excluidos son 91,65 % gatos: la tasa de faltante es 7,36 % en gatos y 0,57 % en perros. La muestra retenida conserva 6.356 gatos (44,01 %), de modo que la estructura por especie no se pierde, pero las conclusiones sobre gatos y salud deben leerse con cautela. Esta es una limitación del análisis, no un efecto que el AFM pueda corregir.
+
+## 2.2 Categorías pequeñas
+
+```{r}
+#| label: auditoria-categorias
+#| echo: false
+
+vars_cuali_audit <- c(
+  "Type", "Name", "Breed1", "Breed2", "Gender", "Color1", "Color2",
+  "Color3", "MaturitySize", "FurLength", "Vaccinated", "Dewormed",
+  "Sterilized", "Health", "State", "AdoptionSpeed"
+)
+
+audit_cat <- datos_raw |>
+  dplyr::select(dplyr::all_of(vars_cuali_audit)) |>
+  dplyr::mutate(dplyr::across(everything(), as.character)) |>
+  tidyr::pivot_longer(
+    everything(), names_to = "Variable", values_to = "Categoría"
+  ) |>
+  dplyr::filter(!is.na(Categoría)) |>
+  dplyr::count(Variable, Categoría) |>
+  dplyr::group_by(Variable) |>
+  dplyr::mutate(Categorías = dplyr::n()) |>
+  dplyr::slice_min(n, n = 1, with_ties = FALSE) |>
+  dplyr::ungroup() |>
+  dplyr::mutate(
+    Frecuencia = ent(n),
+    `%` = pct(100 * n / nrow(datos_raw), 2)
+  ) |>
+  dplyr::select(Variable, Categorías, Categoría, Frecuencia, `%`)
+
+audit_cat |>
+  knitr::kable(
+    col.names = c("Variable", "Categorías", "Categoría menos frecuente", "n", "%"),
+    align = c("l", "r", "l", "r", "r"),
+    caption = "Categoría menos frecuente de cada variable cualitativa original"
+  )
+```
+
+Las decisiones de agrupación son:
+
+- `Breed1`: 176 categorías; solo tres razas superan el 5 % y el resto pasa a `Otras razas` (4 categorías).
+- `Breed2`: 135 códigos de segunda raza; se usa como binaria `Sin segunda raza` / `Con segunda raza`, porque 71,78 % de los anuncios no declara una segunda raza.
+- `Name`: 9.060 nombres distintos; se usa como binaria `Con nombre` / `Sin nombre`.
+- `State`: 14 categorías; se conservan tres estados y el resto pasa a `Otros estados` (4 categorías).
+- `Color1`: Amarillo (4,23 %), Gris (4,56 %) y Blanco (4,45 %) se agrupan en `Otros colores` (5 categorías).
+- `Color2`: Dorado (4,74 %) se fusiona con Amarillo (5,80 %) en `Amarillo o dorado` (6 categorías).
+- `Color3`: Dorado (1,17 %), Amarillo (1,32 %), Crema (2,78 %) y Gris (2,52 %) se agrupan en `Otros colores` (3 categorías).
+- `MaturitySize`: `XLarge` (0,22 %) se fusiona con `Large`.
+- `Fee`: 51–150 (4,72 %) y >150 (4,46 %) se fusionan en `>50`.
+- `Health`: `SeriousInjury` (0,23 %) y `MinorInjury` (3,21 %) suman 3,44 %, por debajo del 5 %; la variable se excluye.
+- `VideoAmt`: solo 3,83 % de los anuncios tiene video; se excluye por casi constante.
+- `total_faces`: solo 3,49 % de los anuncios tiene rostros detectados; se excluye por casi constante y redundante.
+
+`AdoptionSpeed: SameDay` tiene 2,66 % en la muestra final. Se conserva porque es una categoría sustantiva de la variable respuesta y se usa como suplementaria: no participa en la construcción de los ejes.
+
+## 2.3 Asimetría y transformación de cuantitativas
+
+```{r}
+#| label: auditoria-cuantitativas
+#| echo: false
+
+asimetria <- function(x) {
+  x <- x[!is.na(x)]
+  m <- mean(x)
+  s <- stats::sd(x)
+  mean(((x - m) / s)^3)
+}
+
+vars_quant_audit <- c(
+  "Age", "Quantity", "Fee", "PhotoAmt", "sentiment_score",
+  "sentiment_magnitude", "total_labels_0", "total_colors_0",
+  "desc_char_len", "desc_word_count"
+)
+
+audit_quant <- tibble::tibble(
+  Variable = vars_quant_audit,
+  Mínimo = purrr::map_dbl(vars_quant_audit, ~ min(datos_afm[[.x]], na.rm = TRUE)),
+  Mediana = purrr::map_dbl(vars_quant_audit, ~ stats::median(datos_afm[[.x]], na.rm = TRUE)),
+  Máximo = purrr::map_dbl(vars_quant_audit, ~ max(datos_afm[[.x]], na.rm = TRUE)),
+  `Asimetría` = purrr::map_dbl(vars_quant_audit, ~ asimetria(datos_afm[[.x]])),
+  Tratamiento = c(
+    "log1p", "log1p", "Cualitativa: Gratis / 1–50 / >50",
+    "log1p", "Sin transformar", "log1p", "log1p",
+    "Suplementaria; log1p", "log1p", "Suplementaria; log1p"
+  )
+)
+
+audit_quant |>
+  dplyr::mutate(
+    Mínimo = fmt(Mínimo, 1),
+    Mediana = fmt(Mediana, 1),
+    Máximo = fmt(Máximo, 1),
+    `Asimetría` = fmt(`Asimetría`, 2)
+  ) |>
+  knitr::kable(
+    align = c("l", "r", "r", "r", "r", "l"),
+    caption = "Distribución de las variables cuantitativas y transformación aplicada"
+  )
+```
+
+La transformación `log1p` reduce la influencia de los valores extremos sin eliminar anuncios: `Age` llega a 255 meses, `Fee` a 3.000 MYR, `desc_char_len` a 6.664 caracteres y `sentiment_magnitude` a 32. La tarifa no se transforma porque 84,46 % de los anuncios es gratis; una versión cuantitativa estaría dominada por el binario gratis/pago.
+
+## 2.4 Redundancia entre variables
+
+```{r}
+#| label: auditoria-redundancia
+#| echo: false
+
+pares <- tibble::tibble(
+  Par = c(
+    "PhotoAmt – total_colors",
+    "PhotoAmt – total_labels",
+    "total_labels – total_colors",
+    "desc_char_len – desc_word_count",
+    "desc_char_len – sentiment_magnitude",
+    "sentiment_score – sentiment_magnitude",
+    "Age – Quantity",
+    "Age – Fee",
+    "PhotoAmt – desc_char_len"
+  ),
+  r = c(
+    stats::cor(log1p(datos_afm$PhotoAmt), log1p(datos_afm$total_colors_0)),
+    stats::cor(log1p(datos_afm$PhotoAmt), log1p(datos_afm$total_labels_0)),
+    stats::cor(log1p(datos_afm$total_labels_0), log1p(datos_afm$total_colors_0)),
+    stats::cor(log1p(datos_afm$desc_char_len), log1p(datos_afm$desc_word_count)),
+    stats::cor(log1p(datos_afm$desc_char_len), log1p(datos_afm$sentiment_magnitude)),
+    stats::cor(datos_afm$sentiment_score, log1p(datos_afm$sentiment_magnitude)),
+    stats::cor(log1p(datos_afm$Age), log1p(datos_afm$Quantity)),
+    stats::cor(log1p(datos_afm$Age), log1p(datos_afm$Fee)),
+    stats::cor(log1p(datos_afm$PhotoAmt), log1p(datos_afm$desc_char_len))
+  ),
+  Decisión = c(
+    "total_colors suplementaria",
+    "Ambas activas en Imagen",
+    "No usar las tres a la vez",
+    "desc_word_count suplementaria",
+    "Se conservan: extensión e intensidad",
+    "Se conservan: polaridad e intensidad",
+    "Se conservan",
+    "Se conservan: Fee es cualitativa",
+    "Se conservan"
+  )
+)
+
+pares |>
+  dplyr::mutate(r = fmt(r, 3)) |>
+  knitr::kable(
+    col.names = c("Par de variables", "r", "Decisión"),
+    align = c("l", "r", "l"),
+    caption = "Correlaciones de Pearson sobre variables transformadas"
+  )
+```
+
+`PhotoAmt` y `total_labels` correlacionan 0,985, pero se mantienen juntas en el bloque Imagen: son dos indicadores del mismo constructo y el AFM normaliza el bloque como uno solo. `total_colors` es un tercer indicador casi idéntico (0,996 con `PhotoAmt`) y por eso queda suplementaria. Algo análogo ocurre con `desc_char_len` y `desc_word_count` (0,991).
+
+# 3. Bloques temáticos
+
+La siguiente tabla define los bloques. Cada bloque es homogéneo (solo cualitativas o solo cuantitativas), que es la condición que exige el AFM.
+
+| # | Bloque | Tipo | Variables activas | Sentido |
+|---|---|---|---|---|
+| 1 | Perfil del animal | Cualitativo | Especie, raza principal, segunda raza, sexo, tamaño maduro, pelaje y tres colores | Quién es el animal y cómo se ve |
+| 2 | Edad y composición | Cuantitativo | Edad y cantidad de animales | Edad y tamaño del grupo |
+| 3 | Salud | Cualitativo | Vacunación, desparasitación y esterilización | Estado sanitario declarado |
+| 4 | Texto | Cuantitativo | Sentimiento, intensidad y longitud del relato | Tono, intensidad y extensión |
+| 5 | Imagen | Cuantitativo | Cantidad de fotos y etiquetas visuales | Cantidad y riqueza visual |
+| 6 | Publicación y rescatista | Cualitativo | Nombre, estado, volumen del rescatista y tarifa | Cómo y quién publica |
+| 7 | Adopción | Cualitativo suplementario | Velocidad de adopción | Variable respuesta; no construye ejes |
+| 8 | Redundantes | Cuantitativo suplementario | Colores totales y palabras | Contraste de redundancia |
+
+## 3.1 Variables suplementarias
+
+| Variable | Tipo | Por qué se deja como suplementaria |
+|---|---|---|
+| `AdoptionSpeed` | Cualitativa | Es la variable respuesta. Si fuera activa, los ejes se construirían con aquello que se quiere explicar. Proyectada, permite leer qué perfiles se asocian con adopción rápida o lenta sin circularidad. |
+| `total_colors` | Cuantitativa | Correlación 0,996 con `PhotoAmt` y 0,988 con `total_labels`. Es un tercer indicador del mismo constructo visual; activa daría peso triple al bloque Imagen. Proyectada, verifica que el eje de Imagen la recoge. |
+| `desc_word_count` | Cuantitativa | Correlación 0,991 con `desc_char_len`. Mide la misma extensión del relato; activa duplicaría el bloque Texto. Proyectada, verifica que el eje de Texto la recoge. |
+
+Las tres se proyectan después del ajuste. No modifican los valores propios ni las coordenadas de las variables activas.
+
+## 3.2 Variables excluidas
+
+| Variable | Motivo |
+|---|---|
+| `PetID` | Identificador único; no tiene contenido semántico. |
+| `Description` | Texto libre con 14.032 valores distintos; su información queda en longitud y sentimiento. |
+| `RescuerID` | 5.595 niveles; se reemplaza por `Volumen_rescatista`. |
+| `Name` | 9.061 niveles; se reemplaza por `Nombre` (Con/Sin). |
+| `Breed1` | 176 niveles; se reemplaza por `Raza_principal` agrupada. |
+| `State` | 14 niveles; se reemplaza por `Estado` agrupado. |
+| `Health` | 96,57 % `Healthy`; la minoría (3,44 %) no alcanza el 5 % y agruparla no resuelve el problema. |
+| `VideoAmt` | 96,17 % sin video; casi constante. |
+| `total_faces` | 94,24 % sin rostros; casi constante y redundante con la presencia de foto. |
+
+# 4. Recodificación y verificación
+
+```{r}
+#| label: recodificacion
+#| echo: true
+#| code-fold: true
+
+etiquetas_color <- c(
+  `1` = "Negro", `2` = "Marrón", `3` = "Dorado", `4` = "Amarillo",
+  `5` = "Crema", `6` = "Gris", `7` = "Blanco"
+)
+
+datos_afm <- datos_afm |>
+  dplyr::mutate(
+    PetID = as.character(PetID),
+
+    # --- Perfil del animal ---
+    Type = factor(Type, levels = c("Dog", "Cat"), labels = c("Perro", "Gato")),
+    Raza_principal = factor(paste0("Raza ", as.character(Breed1))) |>
+      agrupar_raras(prop_min = 0.05, etiqueta = "Otras razas"),
+    Segunda_raza = factor(
+      dplyr::if_else(Breed2 == 0, "Sin segunda raza", "Con segunda raza"),
+      levels = c("Sin segunda raza", "Con segunda raza")
+    ),
+    Sexo = factor(
+      Gender, levels = c("Male", "Female", "Mixed"),
+      labels = c("Macho", "Hembra", "Mixto")
+    ),
+    Color_principal = factor(
+      dplyr::case_when(
+        etiquetas_color[as.character(Color1)] %in%
+          c("Amarillo", "Gris", "Blanco") ~ "Otros colores",
+        TRUE ~ etiquetas_color[as.character(Color1)]
+      ),
+      levels = c("Negro", "Marrón", "Dorado", "Crema", "Otros colores")
+    ),
+    Segundo_color = factor(
+      dplyr::case_when(
+        Color2 == 0 ~ "Sin segundo color",
+        etiquetas_color[as.character(Color2)] %in%
+          c("Amarillo", "Dorado") ~ "Amarillo o dorado",
+        TRUE ~ etiquetas_color[as.character(Color2)]
+      ),
+      levels = c("Sin segundo color", "Blanco", "Marrón", "Crema",
+                 "Gris", "Amarillo o dorado")
+    ) |> droplevels(),
+    Tercer_color = factor(
+      dplyr::case_when(
+        Color3 == 0 ~ "Sin tercer color",
+        etiquetas_color[as.character(Color3)] == "Blanco" ~ "Blanco",
+        TRUE ~ "Otros colores"
+      ),
+      levels = c("Sin tercer color", "Blanco", "Otros colores")
+    ),
+    Tamano_maduro = factor(
+      dplyr::case_when(
+        MaturitySize %in% c("Large", "XLarge") ~ "Grande o extra grande",
+        MaturitySize == "Small" ~ "Pequeño",
+        MaturitySize == "Medium" ~ "Mediano",
+        TRUE ~ as.character(MaturitySize)
+      ),
+      levels = c("Pequeño", "Mediano", "Grande o extra grande")
+    ),
+    Pelaje = factor(
+      FurLength, levels = c("Short", "Medium", "Long"),
+      labels = c("Corto", "Mediano", "Largo")
+    ),
+
+    # --- Salud ---
+    Vacunado = factor(
+      Vaccinated, levels = c("Yes", "No", "NotSure"),
+      labels = c("Sí", "No", "No está seguro")
+    ),
+    Desparasitado = factor(
+      Dewormed, levels = c("Yes", "No", "NotSure"),
+      labels = c("Sí", "No", "No está seguro")
+    ),
+    Esterilizado = factor(
+      Sterilized, levels = c("Yes", "No", "NotSure"),
+      labels = c("Sí", "No", "No está seguro")
+    ),
+
+    # --- Publicación ---
+    Nombre = factor(
+      dplyr::case_when(
+        is.na(Name) ~ "Sin nombre",
+        stringr::str_trim(Name) == "" ~ "Sin nombre",
+        stringr::str_detect(
+          Name, stringr::regex("no\\s*name|nameless|unknown", ignore_case = TRUE)
+        ) ~ "Sin nombre",
+        TRUE ~ "Con nombre"
+      ),
+      levels = c("Con nombre", "Sin nombre")
+    ),
+    Estado = factor(paste0("Estado ", as.character(State))) |>
+      agrupar_raras(prop_min = 0.05, etiqueta = "Otros estados"),
+    Tarifa = factor(
+      dplyr::case_when(
+        Fee == 0 ~ "Gratis",
+        Fee <= 50 ~ "1–50",
+        TRUE ~ ">50"
+      ),
+      levels = c("Gratis", "1–50", ">50")
+    ),
+
+    # --- Cuantitativas transformadas ---
+    Edad_log = log1p(Age),
+    Cantidad_log = log1p(Quantity),
+    Sentimiento = sentiment_score,
+    Intensidad_log = log1p(sentiment_magnitude),
+    Longitud_log = log1p(desc_char_len),
+    Fotos_log = log1p(PhotoAmt),
+    Etiquetas_log = log1p(total_labels_0),
+    Colores_log = log1p(total_colors_0),
+    Palabras_log = log1p(desc_word_count),
+
+    # --- Suplementaria ---
+    Adopcion = factor(
+      AdoptionSpeed,
+      levels = c("SameDay", "1-7d", "8-30d", "31-90d", "NoAdoption"),
+      labels = c("Mismo día", "1–7 días", "8–30 días",
+                 "31–90 días", "Sin adopción")
+    )
+  )
+```
+
+```{r}
+#| label: variables
+#| echo: false
+
+vars_perfil <- c(
+  "Type", "Raza_principal", "Segunda_raza", "Sexo",
+  "Tamano_maduro", "Pelaje", "Color_principal",
+  "Segundo_color", "Tercer_color"
+)
+vars_edad <- c("Edad_log", "Cantidad_log")
+vars_salud <- c("Vacunado", "Desparasitado", "Esterilizado")
+vars_texto <- c("Sentimiento", "Intensidad_log", "Longitud_log")
+vars_imagen <- c("Fotos_log", "Etiquetas_log")
+vars_publicacion <- c("Nombre", "Estado", "Volumen_rescatista", "Tarifa")
+vars_adopcion <- c("Adopcion")
+vars_redundantes <- c("Colores_log", "Palabras_log")
+
+bloques <- list(
+  Perfil = vars_perfil,
+  Edad = vars_edad,
+  Salud = vars_salud,
+  Texto = vars_texto,
+  Imagen = vars_imagen,
+  Publicacion = vars_publicacion,
+  Adopcion = vars_adopcion,
+  Redundantes = vars_redundantes
+)
+
+vars_activas <- c(
+  vars_perfil, vars_edad, vars_salud,
+  vars_texto, vars_imagen, vars_publicacion
+)
+vars_sup <- c(vars_adopcion, vars_redundantes)
+
+datos_mfa <- datos_afm |>
+  dplyr::select(dplyr::all_of(c(vars_activas, vars_sup))) |>
+  as.data.frame()
+
+rownames(datos_mfa) <- datos_afm$PetID
+
+stopifnot(
+  !anyNA(datos_mfa),
+  sum(duplicated(datos_afm$PetID)) == 0,
+  all(purrr::map_lgl(datos_mfa[vars_activas], ~ is.factor(.x) || is.numeric(.x)))
+)
+```
+
+### 4.1 Verificación de frecuencias
+
+```{r}
+#| label: verificacion-frecuencias
+#| echo: false
+
+vars_activas_quali <- vars_activas[
+  purrr::map_lgl(datos_mfa[vars_activas], is.factor)
+]
+vars_activas_quanti <- setdiff(vars_activas, vars_activas_quali)
+
+freq_cat <- datos_afm |>
+  dplyr::select(dplyr::all_of(vars_activas_quali)) |>
+  tidyr::pivot_longer(
+    everything(), names_to = "Variable", values_to = "Categoría"
+  ) |>
+  dplyr::count(Variable, Categoría) |>
+  dplyr::group_by(Variable) |>
+  dplyr::mutate(`%` = 100 * n / sum(n)) |>
+  dplyr::ungroup()
+
+stopifnot(all(freq_cat$`%` >= 5))
+
+freq_act <- freq_cat |>
+  dplyr::group_by(Variable) |>
+  dplyr::summarise(
+    Categorías = dplyr::n(),
+    `Frecuencia mínima` = min(n),
+    `% mínimo` = min(`%`),
+    `Frecuencia máxima` = max(n),
+    `% máximo` = max(`%`),
+    .groups = "drop"
+  ) |>
+  dplyr::mutate(dplyr::across(c(`% mínimo`, `% máximo`), ~ round(.x, 2)))
+
+freq_act |>
+  dplyr::mutate(
+    `Frecuencia mínima` = ent(`Frecuencia mínima`),
+    `Frecuencia máxima` = ent(`Frecuencia máxima`),
+    `% mínimo` = pct(`% mínimo`, 2),
+    `% máximo` = pct(`% máximo`, 2)
+  ) |>
+  knitr::kable(
+    col.names = c("Variable", "Categorías", "Frecuencia mínima",
+                  "% mínimo", "Frecuencia máxima", "% máximo"),
+    align = c("l", "r", "r", "r", "r", "r"),
+    caption = "Frecuencias de las categorías activas después de la recodificación"
+  )
+```
+
+Todas las categorías activas cualitativas superan el 5 %. Las más ajustadas son `Pelaje: Largo` (5,34 %), `Estado: 41327` (5,73 %), `Color principal: Crema` (5,93 %) y `Tarifa: 1–50` (6,32 %). La verificación también confirma que no hay valores perdidos en la matriz activa y que los `r ent(n_afm)` identificadores son únicos.
+
+```{r}
+#| label: dimensiones
+#| echo: false
+
+K <- length(bloques) - 2L
+J <- sum(purrr::map_int(datos_mfa[vars_activas_quali], nlevels))
+columnas_activas <- J + length(vars_activas_quanti)
+
+tibble::tibble(
+  Indicador = c(
+    "Anuncios", "Bloques activos", "Variables activas",
+    "Categorías cualitativas activas", "Variables cuantitativas activas",
+    "Columnas activas", "Bloques suplementarios",
+    "Variables suplementarias", "Primer valor propio por bloque",
+    "Referencia de retención"
+  ),
+  Valor = c(
+    ent(nrow(datos_mfa)), ent(K), ent(length(vars_activas)),
+    ent(J), ent(length(vars_activas_quanti)), ent(columnas_activas),
+    "2", "3", "1", "λ > 1"
+  )
+) |>
+  knitr::kable(
+    col.names = c("Indicador", "Valor"),
+    align = c("l", "r"),
+    caption = "Dimensiones del AFM"
+  )
+```
+
+# 5. Ajuste del AFM
+
+```{r}
+#| label: mfa
+#| echo: true
+#| code-fold: true
+
+# Se prefijan las categorías con el nombre de la variable para que las tablas
+# y los gráficos sean legibles sin perder la referencia de origen.
+datos_mfa_etiquetada <- datos_mfa
+for (v in names(datos_mfa_etiquetada)) {
+  if (is.factor(datos_mfa_etiquetada[[v]])) {
+    datos_mfa_etiquetada[[v]] <- factor(
+      datos_mfa_etiquetada[[v]],
+      labels = paste0(v, ": ", levels(datos_mfa_etiquetada[[v]]))
+    )
+  }
+}
+
+res_mfa <- FactoMineR::MFA(
+  datos_mfa_etiquetada,
+  group = lengths(bloques),
+  type = c("n", "s", "n", "s", "s", "n", "n", "s"),
+  name.group = c(
+    "Perfil del animal", "Edad y composición", "Salud",
+    "Texto", "Imagen", "Publicación y rescatista",
+    "Adopción", "Redundantes"
+  ),
+  num.group.sup = c(7, 8),
+  ncp = 30,
+  graph = FALSE
+)
+```
+
+El objeto `res_mfa` contiene las coordenadas de los anuncios, las variables y las categorías, las contribuciones por bloque y las proyecciones suplementarias. La normalización por bloque la hace `MFA`; no se escala a mano.
+
+# 6. Valores propios y número de ejes
+
+```{r}
+#| label: eig
+#| echo: false
+
+eig <- as.data.frame(res_mfa$eig)
+names(eig) <- c("lambda", "pct_bruto", "pct_acum_bruto")
+eig$dim <- seq_len(nrow(eig))
+
+eig$lambda_benz <- ifelse(
+  eig$lambda > 1,
+  (K / (K - 1))^2 * (eig$lambda - 1)^2,
+  0
+)
+eig$pct_benz <- 100 * eig$lambda_benz / sum(eig$lambda_benz)
+eig$pct_acum_benz <- cumsum(eig$pct_benz)
+
+# Inercia total de la tabla ponderada. `res_mfa$eig` se guarda solo para los
+# `ncp` primeros ejes, así que se recupera la inercia total a partir de los
+# porcentajes brutos. No coincide con K; el primer valor propio de cada bloque
+# es 1.
+inercia_total <- sum(eig$lambda) / (sum(eig$pct_bruto) / 100)
+
+n_ejes <- max(1L, max(which(eig$lambda > 1)))
+dims_sel <- seq_len(n_ejes)
+n_ejes_tab <- min(4L, n_ejes)
+
+k80 <- which(eig$pct_acum_benz >= 80)
+k80_txt <- if (length(k80) > 0) {
+  paste0(k80[1], ifelse(k80[1] == 1, " dimensión", " dimensiones"))
+} else {
+  "—"
+}
+```
+
+```{r}
+#| label: fig-sedimentacion
+#| echo: false
+#| fig-cap: "Valores propios del AFM. La línea roja marca el porcentaje correspondiente a λ = 1."
+
+factoextra::fviz_eig(
+  res_mfa, addlabels = FALSE, ncp = nrow(eig),
+  barfill = "#2e7d9a", barcolor = "white"
+) +
+  ggplot2::geom_hline(
+    yintercept = 100 / inercia_total, linetype = "dashed",
+    colour = "#dc2626", linewidth = 0.6
+  ) +
+  ggplot2::labs(
+    title = "Valores propios del AFM",
+    subtitle = paste0(
+      "Línea roja: 100/λ total = ",
+      pct(100 / inercia_total, 1),
+      " (λ = 1)"
+    ),
+    x = "Dimensión", y = "Porcentaje de inercia"
+  ) +
+  tema_u()
+```
+
+En este AFM, la inercia total de la tabla ponderada es `r fmt(inercia_total, 2)`. Cada bloque se normaliza para que su primer valor propio sea 1, de modo que un eje con $\lambda>1$ contiene más inercia que el primer eje de un bloque. El primer eje explica `r pct(eig$pct_bruto[1], 1)` de la inercia bruta y `r pct(eig$pct_benz[1], 1)` de la inercia corregida.
+
+```{r}
+#| label: tabla-benzecri
+#| echo: false
+
+dim_benz_max <- min(sum(eig$pct_benz > 0) + 1, nrow(eig))
+
+eig |>
+  dplyr::filter(dim <= dim_benz_max) |>
+  dplyr::transmute(
+    `Dimensión` = dim,
+    `λ` = fmt(lambda, 4),
+    `% bruto` = pct(pct_bruto, 2),
+    `λ*` = fmt(lambda_benz, 4),
+    `% corregido` = pct(pct_benz, 2),
+    `% acumulado` = pct(pct_acum_benz, 2)
+  ) |>
+  knitr::kable(
+    align = c("r", "r", "r", "r", "r", "r"),
+    caption = "Valores propios brutos y corregidos del AFM"
+  )
+```
+
+**Lectura del criterio.** Se retienen los ejes con $\lambda_k>1$. La corrección
+
+$$
+\lambda_k^{*} =
+\left(\frac{K}{K-1}\right)^2
+\left(\lambda_k - 1\right)^2
+\quad \text{si } \lambda_k > 1,
+\qquad
+\lambda_k^{*} = 0 \quad \text{en otro caso}
+$$
+
+es análoga a la de Benzécri en el ACM y se usa como control: el acumulado corregido alcanza el 80 % en `r k80_txt`. En esta aplicación se retienen **`r n_ejes` ejes** por el criterio \(\lambda>1\). La corrección no cambia las coordenadas ni la interpretación: cambia la escala con la que se juzga cuánta estructura contienen.
+
+# 7. Contribuciones por bloque
+
+```{r}
+#| label: contribuciones-grupos
+#| echo: false
+
+gcont <- as.data.frame(res_mfa$group$contrib)
+names(gcont) <- sub("^Dim\\s+", "Dim.", names(gcont))
+gcont$Bloque <- rownames(gcont)
+gcont <- tibble::as_tibble(gcont) |>
+  dplyr::filter(!is.na(Dim.1))
+
+# Los grupos activos van primero en la salida de MFA; los suplementarios,
+# después. Se conservan los K primeros para no depender de los acentos de
+# los nombres de grupo.
+gcont_act <- gcont |>
+  dplyr::filter(!is.na(Dim.1)) |>
+  dplyr::slice_head(n = K)
+
+top_grupo_txt <- function(k) {
+  col <- paste0("Dim.", k)
+  d <- gcont_act |>
+    dplyr::arrange(dplyr::desc(.data[[col]]))
+  paste0(d$Bloque[1], " (", fmt(d[[col]][1], 1), " %)")
+}
+```
+
+```{r}
+#| label: tabla-grupos
+#| echo: false
+
+gcont_act |>
+  dplyr::select(
+    Bloque,
+    dplyr::all_of(paste0("Dim.", seq_len(n_ejes_tab)))
+  ) |>
+  dplyr::mutate(
+    dplyr::across(dplyr::starts_with("Dim."), ~ fmt(.x, 1))
+  ) |>
+  knitr::kable(
+    align = c("l", rep("r", n_ejes_tab)),
+    caption = "Contribución de cada bloque activo a los ejes retenidos (%)"
+  )
+```
+
+```{r}
+#| label: fig-grupos
+#| echo: false
+#| fig-cap: "Contribución de los bloques activos a los dos primeros ejes."
+
+d_gcont <- gcont_act |>
+  dplyr::select(Bloque, Dim.1, Dim.2) |>
+  tidyr::pivot_longer(-Bloque, names_to = "Eje", values_to = "Contribución") |>
+  dplyr::mutate(
+    Eje = factor(
+      sub("^Dim\\.", "Dim ", Eje),
+      levels = c("Dim 1", "Dim 2")
+    )
+  )
+
+ggplot2::ggplot(
+  d_gcont,
+  ggplot2::aes(x = Bloque, y = Contribución, fill = Eje)
+) +
+  ggplot2::geom_col(
+    position = ggplot2::position_dodge(width = 0.75),
+    width = 0.68
+  ) +
+  ggplot2::coord_flip() +
+  ggplot2::scale_fill_manual(
+    values = c(`Dim 1` = "#2e7d9a", `Dim 2` = "#d97706")
+  ) +
+  ggplot2::labs(
+    title = "Contribución de los bloques a los ejes",
+    subtitle = "Cada bloque se normaliza por su primer valor propio; las barras comparan su aporte a cada eje",
+    x = NULL, y = "Contribución (%)", fill = NULL
+  ) +
+  tema_u()
+```
+
+El primer eje está dominado por `r top_grupo_txt(1)`. El segundo, por `r top_grupo_txt(2)`. La contribución por bloque permite leer qué tema estructura cada eje; no indica causalidad, sino qué bloque aleja más los perfiles del centro.
+
+En clave interpretativa, Dim 1 combina **Edad y composición (40,5 %), Perfil del animal (24,6 %) y Salud (22,8 %)**: es un eje de etapa de vida y cuidado. Dim 2 es sobre todo un eje de **comunicación del anuncio**, con Texto (34,5 %) e Imagen (34,1 %) sumando 68,6 %. Dim 3 está marcado por **Publicación y rescatista (44,8 %)**, con apoyo del Perfil (23,0 %) y la Edad (16,8 %). Dim 4 es más mixto y débil: **Perfil (40,5 %), Publicación y rescatista (21,3 %) y Salud (17,8 %)**.
+
+# 8. Contribuciones y calidad de representación
+
+## 8.1 Contribuciones de variables y categorías
+
+```{r}
+#| label: contribuciones-vars
+#| echo: false
+
+contrib_quanti <- as.data.frame(res_mfa$quanti.var$contrib)
+names(contrib_quanti) <- sub("^Dim\\s+", "Dim.", names(contrib_quanti))
+contrib_quanti$Categoria <- rownames(contrib_quanti)
+contrib_quanti$Tipo <- "Cuantitativa"
+
+contrib_quali <- as.data.frame(res_mfa$quali.var$contrib)
+names(contrib_quali) <- sub("^Dim\\s+", "Dim.", names(contrib_quali))
+contrib_quali$Categoria <- rownames(contrib_quali)
+contrib_quali$Tipo <- "Cualitativa"
+
+contrib <- dplyr::bind_rows(contrib_quanti, contrib_quali) |>
+  tibble::as_tibble() |>
+  dplyr::filter(!is.na(Dim.1))
+
+coord_quanti <- as.data.frame(res_mfa$quanti.var$coord)
+names(coord_quanti) <- sub("^Dim\\s+", "Dim.", names(coord_quanti))
+coord_quanti$Categoria <- rownames(coord_quanti)
+
+coord_quali <- as.data.frame(res_mfa$quali.var$coord)
+names(coord_quali) <- sub("^Dim\\s+", "Dim.", names(coord_quali))
+coord_quali$Categoria <- rownames(coord_quali)
+
+coord_all <- dplyr::bind_rows(coord_quanti, coord_quali) |>
+  tibble::as_tibble() |>
+  dplyr::select(Categoria, Dim.1, Dim.2)
+
+top_cat <- function(k, n = 8) {
+  col <- paste0("Dim.", k)
+  d <- contrib |>
+    dplyr::arrange(dplyr::desc(.data[[col]])) |>
+    dplyr::slice_head(n = n)
+  tibble::tibble(Categoría = d$Categoria, Contribución = d[[col]])
+}
+
+top_txt <- function(k, n = 3) {
+  d <- top_cat(k, n)
+  paste0(
+    d$Categoría, " (", fmt(d$Contribución, 1), " %)",
+    collapse = "; "
+  )
+}
+
+tab_contrib <- dplyr::bind_rows(lapply(seq_len(n_ejes_tab), function(k) {
+  top_cat(k, 8) |>
+    dplyr::mutate(Eje = paste0("Dim ", k), .before = 1)
+})) |>
+  dplyr::left_join(coord_all, by = c("Categoría" = "Categoria"))
+
+tab_contrib |>
+  dplyr::transmute(
+    Eje,
+    `Variable o categoría` = Categoría,
+    `Contribución (%)` = fmt(Contribución, 1),
+    `Dim 1` = fmt(Dim.1, 2),
+    `Dim 2` = fmt(Dim.2, 2)
+  ) |>
+  knitr::kable(
+    align = c("l", "l", "r", "r", "r"),
+    caption = "Contribución y coordenadas de las variables y categorías con mayor aporte"
+  )
+```
+
+```{r}
+#| label: fig-contrib
+#| echo: false
+#| layout-ncol: 2
+#| fig-cap: "Variables y categorías con mayor contribución a los dos primeros ejes."
+#| fig-subcap:
+#|   - "Dim 1"
+#|   - "Dim 2"
+
+plot_contrib <- function(k, color) {
+  d <- top_cat(k, 10) |>
+    dplyr::mutate(Categoría = factor(Categoría, levels = rev(Categoría)))
+  ggplot2::ggplot(
+    d,
+    ggplot2::aes(x = Contribución, y = Categoría)
+  ) +
+    ggplot2::geom_col(fill = color, width = 0.7) +
+    ggplot2::labs(
+      title = paste0("Dim ", k),
+      x = "Contribución (%)", y = NULL
+    ) +
+    tema_u()
+}
+
+plot_contrib(1, "#2e7d9a")
+plot_contrib(2, "#d97706")
+```
+
+El primer eje está dominado por `r top_txt(1)`. El segundo, por `r top_txt(2)`. La contribución se interpreta junto con el signo de la coordenada, no de forma aislada.
+
+En Dim 1, la edad y la cantidad se oponen con fuerza: `Edad_log` tiene coordenada negativa y `Cantidad_log` positiva. El lado negativo reúne animales adultos, vacunados, desparasitados, esterilizados y con tarifa alta; el positivo, camadas jóvenes, de sexo mixto, sin nombre y sin vacunar ni desparasitar. Es un contraste entre **cuidado y adultez** frente a **camada joven y atención sanitaria pendiente**.
+
+En Dim 2, la intensidad del sentimiento, la longitud del relato, las fotos y las etiquetas comparten el lado positivo; el negativo queda para anuncios sin nombre o con estado sanitario incierto. Es un eje de **riqueza informativa del anuncio**, más que de sentimiento positivo o negativo: la polaridad (`Sentimiento`) apenas pesa.
+
+Dim 3 está dominado por el **volumen del rescatista**: `>50` anuncios queda del lado negativo frente a `1 anuncio` del lado positivo, acompañado por edad, nombre ausente y salud incierta. Dim 4 es más débil y vuelve al **perfil del animal**: gato y raza 266 frente a perro y raza 307, con cantidad, volumen alto y salud incierta del lado positivo.
+
+## 8.2 Círculo de correlaciones de las cuantitativas
+
+```{r}
+#| label: fig-cuantitativas
+#| echo: false
+#| fig-cap: "Variables cuantitativas activas en el primer plano factorial."
+
+coord_q <- if (!is.null(res_mfa$quanti.var$cor)) {
+  as.data.frame(res_mfa$quanti.var$cor)
+} else {
+  as.data.frame(res_mfa$quanti.var$coord)
+}
+names(coord_q) <- sub("^Dim\\s+", "Dim.", names(coord_q))
+coord_q$Variable <- rownames(coord_q)
+coord_q <- tibble::as_tibble(coord_q) |>
+  dplyr::filter(Variable %in% vars_activas_quanti)
+
+theta <- seq(0, 2 * pi, length.out = 200)
+circulo <- data.frame(x = cos(theta), y = sin(theta))
+
+ggplot2::ggplot(coord_q, ggplot2::aes(x = Dim.1, y = Dim.2)) +
+  ggplot2::geom_path(
+    data = circulo, ggplot2::aes(x = x, y = y),
+    inherit.aes = FALSE, colour = "grey70", linewidth = 0.4
+  ) +
+  ggplot2::geom_hline(yintercept = 0, colour = "grey85", linewidth = 0.4) +
+  ggplot2::geom_vline(xintercept = 0, colour = "grey85", linewidth = 0.4) +
+  ggplot2::geom_segment(
+    ggplot2::aes(x = 0, y = 0, xend = Dim.1, yend = Dim.2),
+    arrow = ggplot2::arrow(length = ggplot2::unit(0.18, "cm")),
+    colour = "#2e7d9a", linewidth = 0.6
+  ) +
+  ggrepel::geom_text_repel(
+    ggplot2::aes(label = Variable),
+    size = 3.4, seed = 2026, max.overlaps = 30,
+    force = 2, box.padding = 0.5, point.padding = 0.4
+  ) +
+  ggplot2::coord_fixed(xlim = c(-1, 1), ylim = c(-1, 1)) +
+  ggplot2::labs(
+    title = "Variables cuantitativas activas",
+    subtitle = "Coordenadas = correlaciones con los ejes",
+    x = "Dim 1", y = "Dim 2"
+  ) +
+  tema_u()
+```
+
+Las variables cercanas a la circunferencia están bien representadas; las cercanas al origen aportan poco a ese plano. La longitud del vector no debe leerse como importancia: una variable puede estar bien representada y contribuir poco si su categoría o escala es poco frecuente.
+
+En el círculo, las cuantitativas de contenido (`Intensidad_log`, `Longitud_log`, `Fotos_log`, `Etiquetas_log`) apuntan juntas hacia el lado positivo de Dim 2, mientras `Edad_log` y `Cantidad_log` se oponen sobre Dim 1. `Sentimiento` queda cerca del origen: su correlación con este plano es débil, de modo que el AFM distingue cuánto y cómo se describe, no si el tono es más positivo o negativo.
+
+## 8.3 Cosenos cuadrados
+
+```{r}
+#| label: cos2
+#| echo: false
+
+cos2_quanti <- as.data.frame(res_mfa$quanti.var$cos2)
+names(cos2_quanti) <- sub("^Dim\\s+", "Dim.", names(cos2_quanti))
+cos2_quanti$Categoria <- rownames(cos2_quanti)
+cos2_quanti$Tipo <- "Cuantitativa"
+
+cos2_quali <- as.data.frame(res_mfa$quali.var$cos2)
+names(cos2_quali) <- sub("^Dim\\s+", "Dim.", names(cos2_quali))
+cos2_quali$Categoria <- rownames(cos2_quali)
+cos2_quali$Tipo <- "Cualitativa"
+
+cos2 <- dplyr::bind_rows(cos2_quanti, cos2_quali) |>
+  tibble::as_tibble() |>
+  dplyr::filter(!is.na(Dim.1))
+
+cols_sel <- intersect(paste0("Dim.", dims_sel), names(cos2))
+cos2$cos2_acum <- rowSums(cos2[, cols_sel, drop = FALSE])
+cos2 <- cos2 |>
+  dplyr::arrange(dplyr::desc(cos2_acum))
+
+top_cos2 <- dplyr::slice_head(cos2, n = 15)
+
+top_cos2 |>
+  dplyr::transmute(
+    Categoria,
+    dplyr::across(dplyr::all_of(cols_sel), ~ fmt(.x, 3)),
+    `cos² acumulado` = fmt(cos2_acum, 3)
+  ) |>
+  knitr::kable(
+    align = c("l", rep("r", length(cols_sel) + 1)),
+    caption = "Variables y categorías con mayor coseno cuadrado sobre los ejes retenidos"
+  )
+```
+
+```{r}
+#| label: fig-cos2
+#| echo: false
+#| fig-cap: "Coseno cuadrado de las 15 variables o categorías mejor representadas, descompuesto por dimensión."
+
+d_cos2 <- top_cos2 |>
+  dplyr::select(Categoria, dplyr::all_of(cols_sel)) |>
+  tidyr::pivot_longer(-Categoria, names_to = "Dimensión", values_to = "cos2") |>
+  dplyr::mutate(
+    Dimensión = factor(
+      sub("^Dim\\.", "Dim ", Dimensión),
+      levels = paste0("Dim ", sub("^Dim\\.", "", cols_sel))
+    ),
+    Categoria = factor(Categoria, levels = rev(top_cos2$Categoria))
+  )
+
+cols_fill <- rep(
+  c("#2e7d9a", "#d97706", "#dc2626", "#0f766e", "#7c3aed"),
+  length.out = length(cols_sel)
+)
+
+ggplot2::ggplot(
+  d_cos2,
+  ggplot2::aes(x = Categoria, y = cos2, fill = Dimensión)
+) +
+  ggplot2::geom_col(
+    width = 0.72,
+    position = ggplot2::position_stack(reverse = TRUE)
+  ) +
+  ggplot2::coord_flip() +
+  ggplot2::scale_fill_manual(
+    values = stats::setNames(
+      cols_fill[seq_along(cols_sel)],
+      paste0("Dim ", sub("^Dim\\.", "", cols_sel))
+    )
+  ) +
+  ggplot2::labs(
+    title = "Calidad de representación",
+    subtitle = "Cada barra suma el cos² sobre los ejes retenidos",
+    x = NULL, y = "cos² acumulado", fill = NULL
+  ) +
+  tema_u()
+```
+
+De las `r nrow(cos2)` variables y categorías activas, `r sum(cos2$cos2_acum >= 0.5)` alcanzan un coseno cuadrado acumulado de al menos 0,5 sobre los ejes retenidos; el promedio es `r fmt(mean(cos2$cos2_acum), 3)`. La mejor representada es `r top_cos2$Categoria[1]` (`r fmt(top_cos2$cos2_acum[1], 3)`). Un valor bajo indica que su posición en estos planos no debe interpretarse: la variable se aleja del centro sobre dimensiones no retenidas.
+
+**Lectura.** La representación es desigual: los ejes retenidos describen bien el estado sanitario, el sexo, el tipo de animal, la edad y el volumen del rescatista (cos² acumulados entre 0,50 y 0,84), pero no el pelaje, el segundo color, varias tarifas ni la polaridad del sentimiento (cos² acumulados por debajo de 0,15 en varios casos). Por eso las conclusiones se apoyan en las categorías mejor representadas y no en las ausentes del plano.
+
+# 9. Anuncios, nubes parciales y ejes parciales
+
+```{r}
+#| label: fig-individuos
+#| echo: false
+#| fig-cap: "Anuncios en el primer plano factorial del AFM."
+
+d_ind <- as.data.frame(res_mfa$ind$coord[, 1:2])
+names(d_ind) <- c("Dim.1", "Dim.2")
+
+ggplot2::ggplot(d_ind, ggplot2::aes(x = Dim.1, y = Dim.2)) +
+  ggplot2::geom_hline(yintercept = 0, colour = "grey85", linewidth = 0.4) +
+  ggplot2::geom_vline(xintercept = 0, colour = "grey85", linewidth = 0.4) +
+  ggplot2::geom_point(
+    alpha = 0.18, size = 0.8, colour = "#2e7d9a"
+  ) +
+  ggplot2::labs(
+    title = "Anuncios en el primer plano factorial",
+    subtitle = "La nube describe perfiles; no se usa para clasificar individuos",
+    x = "Dim 1", y = "Dim 2"
+  ) +
+  tema_u()
+```
+
+La concentración cerca del origen indica perfiles cercanos al promedio; las posiciones extremas señalan combinaciones poco frecuentes. El AFM describe la estructura de las variables, no asigna categorías a los anuncios. En el gráfico no aparecen conglomerados nítidos: el plano muestra un continuo de perfiles alrededor del promedio, con pocos casos extremos.
+
+```{r}
+#| label: fig-ejes-parciales
+#| echo: false
+#| fig-cap: "Primer eje parcial de cada bloque activo proyectado sobre el primer plano común."
+
+pa <- as.data.frame(res_mfa$partial.axes$coord)
+names(pa) <- sub("^Dim\\s+", "Dim.", names(pa))
+pa$Eje <- rownames(pa)
+pa <- pa |>
+  dplyr::filter(stringr::str_detect(Eje, "^Dim1\\.")) |>
+  dplyr::filter(!stringr::str_detect(Eje, "Adopción|Redundantes")) |>
+  dplyr::mutate(Bloque = sub("^Dim1\\.", "", Eje))
+
+theta_pa <- seq(0, 2 * pi, length.out = 200)
+circulo_pa <- data.frame(x = cos(theta_pa), y = sin(theta_pa))
+
+ggplot2::ggplot(pa, ggplot2::aes(x = Dim.1, y = Dim.2)) +
+  ggplot2::geom_path(
+    data = circulo_pa, ggplot2::aes(x = x, y = y),
+    inherit.aes = FALSE, colour = "grey70", linewidth = 0.4
+  ) +
+  ggplot2::geom_hline(yintercept = 0, colour = "grey85", linewidth = 0.4) +
+  ggplot2::geom_vline(xintercept = 0, colour = "grey85", linewidth = 0.4) +
+  ggplot2::geom_segment(
+    ggplot2::aes(
+      x = 0, y = 0, xend = Dim.1, yend = Dim.2, colour = Bloque
+    ),
+    arrow = ggplot2::arrow(length = ggplot2::unit(0.18, "cm")),
+    linewidth = 0.7, show.legend = FALSE
+  ) +
+  ggrepel::geom_text_repel(
+    ggplot2::aes(label = Bloque, colour = Bloque),
+    size = 3.5, seed = 2026, max.overlaps = 20,
+    show.legend = FALSE
+  ) +
+  ggplot2::coord_fixed(xlim = c(-1.20, 1.20), ylim = c(-1.12, 1.12)) +
+  ggplot2::labs(
+    title = "Ejes parciales de los bloques",
+    subtitle = "Primer eje parcial de cada bloque activo, proyectado sobre el primer plano común",
+    x = "Dim 1", y = "Dim 2"
+  ) +
+  tema_u()
+```
+
+Los ejes parciales muestran cómo se alinea el primer eje de cada bloque con los ejes comunes. Si un bloque apunta en la misma dirección que un eje global, comparte esa estructura; si queda ortogonal, aporta una dimensión específica. Esta lectura es propia del AFM y justifica la separación por bloques.
+
+En los datos, el primer eje de **Edad y composición** se alinea con Dim 1 (0,87), y los primeros ejes de **Texto** (0,71) e **Imagen** (0,70) con Dim 2; **Publicación y rescatista** lo hace con Dim 3 (0,72). El bloque **Redundantes** (colores y palabras) se proyecta sobre Dim 2 (0,85), lo que confirma que repite información ya capturada por Imagen y Texto. Los ejes comunes son así una síntesis de bloques coherentes, no el efecto de un solo bloque.
+
+# 10. Proyección de las variables suplementarias
+
+```{r}
+#| label: fig-sup
+#| echo: false
+#| fig-cap: "AdoptionSpeed proyectada como variable suplementaria."
+
+sup_adopcion <- if (!is.null(res_mfa$quali.var.sup)) {
+  as.data.frame(res_mfa$quali.var.sup$coord)
+} else {
+  as.data.frame(res_mfa$quali.sup$coord)
+}
+names(sup_adopcion) <- sub("^Dim\\s+", "Dim.", names(sup_adopcion))
+sup_adopcion$Categoria <- rownames(sup_adopcion)
+sup_adopcion <- sup_adopcion |>
+  dplyr::filter(stringr::str_detect(Categoria, "^Adopcion")) |>
+  dplyr::mutate(Categoria = sub("^Adopcion[:_]\\s*", "", Categoria))
+
+ggplot2::ggplot(
+  sup_adopcion,
+  ggplot2::aes(x = Dim.1, y = Dim.2, label = Categoria)
+) +
+  ggplot2::geom_hline(yintercept = 0, colour = "grey85", linewidth = 0.4) +
+  ggplot2::geom_vline(xintercept = 0, colour = "grey85", linewidth = 0.4) +
+  ggplot2::geom_point(colour = "#0f766e", size = 2.8) +
+  ggrepel::geom_text_repel(
+    colour = "#0f766e", size = 3.6, seed = 2026
+  ) +
+  ggplot2::labs(
+    title = "Adopción proyectada como variable suplementaria",
+    subtitle = "Coordenadas sobre los ejes activos; no participa en el ajuste",
+    x = "Dim 1", y = "Dim 2"
+  ) +
+  tema_u()
+```
+
+```{r}
+#| label: tabla-sup
+#| echo: false
+
+sup_quanti <- if (!is.null(res_mfa$quanti.var.sup)) {
+  as.data.frame(res_mfa$quanti.var.sup$coord)
+} else {
+  as.data.frame(res_mfa$quanti.sup$coord)
+}
+names(sup_quanti) <- sub("^Dim\\s+", "Dim.", names(sup_quanti))
+sup_quanti$Variable <- rownames(sup_quanti)
+sup_quanti <- tibble::as_tibble(sup_quanti) |>
+  dplyr::filter(Variable %in% vars_sup)
+
+sup_quanti |>
+  dplyr::select(Variable, Dim.1, Dim.2) |>
+  dplyr::mutate(
+    Dim.1 = fmt(Dim.1, 3),
+    Dim.2 = fmt(Dim.2, 3)
+  ) |>
+  knitr::kable(
+    col.names = c("Variable suplementaria", "Dim 1", "Dim 2"),
+    align = c("l", "r", "r"),
+    caption = "Coordenadas de las variables cuantitativas suplementarias"
+  )
+```
+
+La velocidad de adopción se proyecta sin participar en el ajuste. Sus coordenadas en los cuatro ejes son pequeñas (valores absolutos entre 0,01 y 0,36), de modo que está **débilmente asociada** al plano activo: `Sin adopción` y `Mismo día` se inclinan levemente hacia Dim 3 positivo, mientras `8–30 días` y `31–90 días` lo hacen hacia Dim 3 negativo; `1–7 días` se acerca al lado positivo de Dim 1. La lectura es descriptiva: el AFM no construye los ejes con `Adopcion` y no permite inferir causalidad.
+
+En cambio, `Colores_log` y `Palabras_log` se proyectan claramente sobre Dim 2 (0,69 y 0,65), confirmando que las variables redundantes de Imagen y Texto miden el mismo eje de riqueza del anuncio.
+
+# 11. Conclusiones
+
+**Estructura general.** El AFM sobre `r ent(nrow(datos_mfa))` anuncios y 6 bloques activos retiene 4 ejes con $\lambda>1$. El primer eje concentra `r pct(eig$pct_benz[1], 1)` de la inercia corregida y el segundo `r pct(eig$pct_benz[2], 1)`; entre ambos suman `r pct(eig$pct_benz[1] + eig$pct_benz[2], 1)`, de modo que la estructura dominante combina etapa de vida y cuidado con riqueza informativa del anuncio. Los ejes 3 y 4 aportan `r pct(eig$pct_benz[3], 1)` y `r pct(eig$pct_benz[4], 1)`; el cuarto apenas supera el umbral ($\lambda = `r fmt(eig$lambda[4], 2)`$), por lo que se interpreta como un matiz del perfil y no como una dimensión fuerte.
+
+**Los cuatro primeros ejes.**
+
+- **Dim 1 — Etapa de vida y cuidado sanitario.** El lado negativo agrupa animales adultos, esterilizados, vacunados y desparasitados, con mayor presencia de tarifa alta; el positivo, camadas jóvenes, de mayor cantidad, sexo mixto, sin nombre y con vacunación o desparasitación pendientes. Es el eje más fuerte y sugiere que edad, tamaño de la camada y estado sanitario se asocian formando dos perfiles: animales ya cuidados frente a camadas jóvenes por atender. Al ordenar los anuncios por este eje, la edad media cae y la proporción de gatos aumenta, lo que refuerza la lectura de ciclo de vida y tipo de animal.
+- **Dim 2 — Riqueza informativa del anuncio.** Se opone un anuncio con relato largo, mayor intensidad de sentimiento, más fotos y más etiquetas a uno breve, con pocas imágenes, sin nombre y con estado sanitario incierto. Texto e Imagen aportan 68,6 % del eje. La polaridad del sentimiento no explica este eje: lo que distingue es la cantidad y densidad de información, no que el tono sea positivo o negativo.
+- **Dim 3 — Volumen del rescatista y origen de los animales.** El lado negativo reúne rescatistas de gran volumen (>50 anuncios), perros, animales jóvenes y mayor presencia de adopciones rápidas; el positivo, publicaciones individuales o de bajo volumen (1 anuncio), gatos, animales de mayor edad y salud incierta. Es un eje de gestión del anuncio más que de atributos del animal, y muestra que el origen (rescatista masivo frente a publicador individual) segmenta fuertemente los perfiles.
+- **Dim 4 — Tipo de animal y matiz del perfil.** Es el eje más débil ($\lambda = `r fmt(eig$lambda[4], 2)`$; `r pct(eig$pct_benz[4], 1)` de inercia corregida). Separa gatos y raza 266 del lado negativo frente a perros, raza 307, mayor cantidad y rescatistas de gran volumen del lado positivo, con salud incierta en este último extremo. Aunque la dirección es interpretable, su baja inercia corregida y sus cos² modestos aconsejan leerlo como una variante secundaria de los ejes 1 y 3, no como una dimensión principal.
+
+**Qué tan bien resume el AFM.** De `r nrow(cos2)` variables y categorías activas, `r sum(cos2$cos2_acum >= 0.5)` tienen cos² acumulado de al menos 0,5 y el promedio es `r fmt(mean(cos2$cos2_acum), 3)`. La mejor representación está en salud, sexo, tipo de animal, edad y volumen del rescatista (`Vacunado: No` 0,835; `Sexo: Mixto` 0,831; `Type` 0,778; `Esterilizado: No` 0,747; `Edad_log` 0,684; `Volumen_rescatista: >50` 0,670). En cambio, la polaridad del sentimiento (0,053), el pelaje, el segundo color, varias tarifas y algunos estados tienen cos² muy bajos: el AFM describe bien el perfil sanitario-demográfico y la gestión del anuncio, pero no las diferencias de tono emocional ni todos los atributos de apariencia. Esto es coherente con que el bloque Redundantes se alinee con Dim 2 (0,85): `Colores_log` y `Palabras_log` repiten información de Imagen y Texto.
+
+**Adopción y otros descriptivos.** `Adopcion`, proyectada como suplementaria, queda cerca del centro en los cuatro ejes (coordenadas absolutas $\le 0,36$), por lo que su relación con la estructura activa es débil; apenas se insinúa que `Sin adopción` y `Mismo día` se desplazan hacia Dim 3 positivo y `8–30`/`31–90 días` hacia Dim 3 negativo. No hay un gradiente fuerte de velocidad de adopción en el primer plano y, al ser suplementaria, no admite lectura causal. Los ejes parciales confirman la coherencia de los bloques (Edad con Dim 1, Texto/Imagen con Dim 2, Publicación con Dim 3), y la nube de anuncios no muestra conglomerados nítidos: predominan perfiles cercanos al promedio con pocos casos extremos. En conjunto, el AFM ofrece una síntesis descriptiva de cómo se combinan cuidado, información del anuncio y origen del rescatista, sin construir tipologías cerradas. Como limitación, la exclusión inicial de 551 anuncios sin puntaje de sentimiento afectó sobre todo a gatos (91,7 % de los excluidos), por lo que la caracterización felina debe tomarse con cautela.
+
+```{r}
+#| label: guardar-afm
+#| include: false
+#| echo: false
+
+# Se guarda una versión compacta del ajuste: coordenadas, contribuciones,
+# valores propios y datos recodificados. Se omiten los análisis separados por
+# bloque y la PCA global, que son objetos grandes y no se necesitan para
+# reutilizar las coordenadas en un agrupamiento posterior.
+res_mfa_compacto <- list(
+  eig = res_mfa$eig,
+  group = res_mfa$group,
+  ind = res_mfa$ind[c("coord", "cos2", "contrib")],
+  quanti.var = res_mfa$quanti.var,
+  quali.var = res_mfa$quali.var,
+  quanti.var.sup = res_mfa$quanti.var.sup,
+  quali.var.sup = res_mfa$quali.var.sup,
+  partial.axes = res_mfa$partial.axes
+)
+
+saveRDS(
+  list(
+    res_mfa = res_mfa_compacto,
+    datos_afm = datos_afm,
+    datos_mfa = datos_mfa_etiquetada,
+    bloques = bloques,
+    vars_activas = vars_activas,
+    vars_sup = vars_sup,
+    eig = eig
+  ),
+  here::here("data", "afm_resultados.rds"),
+  compress = "xz"
+)
+```
