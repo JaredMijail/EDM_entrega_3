@@ -170,17 +170,32 @@ body:has(.edm-landing) .quarto-title .title {
   }
 }
 
+/* ==========================================================================
+   Impresión / Exportación a PDF desde el navegador
+   ========================================================================== */
 @media print {
-  /* Muestra el contenido de TODAS las pestañas ocultas */
-  .tab-content > .tab-pane {
+  /* 1. Forzar visualización de todas las pestañas de Quarto (Bootstrap 5) */
+  .panel-tabset .tab-content > .tab-pane,
+  .tab-content > .tab-pane,
+  .tab-pane.fade {
     display: block !important;
     opacity: 1 !important;
     visibility: visible !important;
-    margin-bottom: 1.5rem;
+    height: auto !important;
+    overflow: visible !important;
+    margin-bottom: 1.5rem !important;
+    page-break-inside: avoid;
   }
 
-  /* Oculta la barra superior de botones de las pestañas para evitar redundancia */
-  .nav-tabs {
+  /* 2. Ocultar la barra de botones de navegación de pestañas */
+  .panel-tabset .nav-tabs,
+  ul.nav-tabs {
     display: none !important;
+  }
+
+  /* 3. Mostrar el título de cada pestaña (Quarto crea un heading oculto o podemos mostrarlo) */
+  .panel-tabset .tab-pane::before {
+    content: attr(aria-labelledby);
+    display: none;
   }
 }
