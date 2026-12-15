@@ -467,6 +467,73 @@ caracterizacion <- FactoClass::cluster.carac(
 )
 ```
 
+```{r}
+#| label: fig-vtest-caracterizacion
+#| echo: false
+#| fig-width: 14
+#| fig-height: 13
+#| fig-cap: "Categorías más representativas por grupo según el valor test (Test.Value ≥ 3,29)."
+
+df_carac <- purrr::imap_dfr(caracterizacion, function(mat, idx) {
+  if (is.null(mat) || nrow(mat) == 0) return(NULL)
+
+  df <- tibble::rownames_to_column(as.data.frame(mat), var = "Categoria")
+  df$Categoria <- sub("^([^.]*)\\.\\1", "\\1", df$Categoria, perl = TRUE)
+  df$Categoria <- sub("\\.", ": ", df$Categoria)
+
+  df |>
+    dplyr::mutate(
+      Grupo = factor(
+        paste("Grupo", idx),
+        levels = paste("Grupo", seq_along(caracterizacion))
+      )
+    ) |>
+    dplyr::arrange(dplyr::desc(Test.Value)) |>
+    dplyr::slice_head(n = 8)
+})
+
+max_finito <- max(df_carac$Test.Value[is.finite(df_carac$Test.Value)])
+df_carac$Test.Value_plot <- ifelse(
+  is.infinite(df_carac$Test.Value),
+  max_finito * 1.05,
+  df_carac$Test.Value
+)
+df_carac$Etiqueta <- ifelse(
+  is.infinite(df_carac$Test.Value),
+  "∞",
+  formatC(round(df_carac$Test.Value, 1), format = "f", digits = 1, decimal.mark = ",")
+)
+
+ggplot2::ggplot(
+  df_carac,
+  ggplot2::aes(
+    x = stats::reorder(Categoria, Test.Value_plot),
+    y = Test.Value_plot,
+    fill = Grupo
+  )
+) +
+  ggplot2::geom_col(show.legend = FALSE, width = 0.7) +
+  ggplot2::geom_hline(yintercept = 3.29, linetype = "dashed", color = "gray30") +
+  ggplot2::geom_text(
+    ggplot2::aes(label = Etiqueta),
+    hjust = -0.15, size = 3.2
+  ) +
+  ggplot2::coord_flip() +
+  ggplot2::facet_wrap(~ Grupo, scales = "free_y", ncol = 3) +
+  ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = c(0, 0.15))) +
+  ggplot2::scale_fill_brewer(palette = "Paired") +
+  ggplot2::labs(
+    x = NULL,
+    y = "Valor Test (Test.Value)",
+    subtitle = "Línea punteada: umbral de significancia (v.lim = 3,29); ∞ = valor test infinito"
+  ) +
+  ggplot2::theme_minimal(base_size = 11) +
+  ggplot2::theme(
+    strip.text = ggplot2::element_text(face = "bold", size = 11),
+    panel.grid.minor = ggplot2::element_blank()
+  )
+```
+
 ::: {.panel-tabset}
 
 ```{r}
@@ -647,88 +714,219 @@ La silueta media es **`r fmt(sil_media, 3)`**: los grupos se solapan y no hay fr
 ```{r}
 #| label: proyeccion
 #| echo: false
-#| layout-ncol: 2
-#| fig-cap: "Proyección de los grupos sobre los planos factoriales del AFM."
-#| fig-subcap:
-#|   - "Dim 1–2."
-#|   - "Dim 1–3."
+#| fig-width: 14
+#| fig-height: 14
+#| warning: false
+#| message: false
+#| fig-cap: "Proyección de los grupos sobre los planos factoriales del AFM: Dim 1–2 (fila superior) y Dim 1–3 (fila inferior). Panel izquierdo: individuos y elipses de inercia; panel derecho: modalidades activas, suplementarias y centros de los grupos."
 
-d_ind <- data.frame(
-  Dim.1 = coord[, 1],
-  Dim.2 = coord[, 2],
-  Dim.3 = coord[, 3],
-  Cluster = factor(grupos_kmeans),
-  Segmento = datos_afm$Segmento
-)
+clases <- as.factor(grupos_kmeans)
+paleta <- c(
+  "#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd",
+  "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#17becf"
+)[seq_len(nlevels(clases))]
 
-centroides <- d_ind |>
-  dplyr::group_by(Segmento) |>
-  dplyr::summarise(
-    Dim.1 = mean(Dim.1),
-    Dim.2 = mean(Dim.2),
-    Dim.3 = mean(Dim.3),
-    Cluster = dplyr::first(Cluster),
-    .groups = "drop"
+extraer_plano <- function(obj, eje_y) {
+  d <- as.data.frame(obj)
+  names(d) <- sub("^Dim\\s+", "Dim.", names(d))
+  d <- d[, c(1, eje_y), drop = FALSE]
+  names(d) <- c("Dim.1", paste0("Dim.", eje_y))
+  d
+}
+
+dibujar_plano_afm <- function(eje_y) {
+  coords_ind <- as.data.frame(coord[, c(1, eje_y)])
+  names(coords_ind) <- c("Dim.1", paste0("Dim.", eje_y))
+
+  centros_grupos <- aggregate(
+    coords_ind,
+    by = list(Grupo = clases),
+    FUN = mean
+  )
+  etiquetas_g <- paste0("G", centros_grupos$Grupo)
+
+  par(mar = c(4, 4, 3, 1))
+
+  # --- PANEL IZQUIERDO: Individuos y elipses de inercia ---
+  ade4::s.class(
+    dfxy = coords_ind,
+    fac = clases,
+    xax = 1,
+    yax = 2,
+    col = paleta,
+    cpoint = 0.45,
+    clabel = 1.0,
+    cellipse = 1.5,
+    axesell = TRUE,
+    sub = paste0(
+      "Clases sobre 30 ejes (Dim 1: ",
+      fmt(eig$pct_bruto[1], 2), "% | Dim ", eje_y, ": ",
+      fmt(eig$pct_bruto[eje_y], 2), "%)"
+    ),
+    csub = 1.0
+  )
+  abline(h = 0, v = 0, lty = 2, col = "gray60")
+
+  # --- PANEL DERECHO: Activas + Suplementarias + Centros de los grupos ---
+  coords_activas <- rbind(
+    extraer_plano(res_mfa$quali.var$coord, eje_y),
+    extraer_plano(res_mfa$quanti.var$coord, eje_y)
+  )
+  cos2_plano <- c(
+    rowSums(extraer_plano(res_mfa$quali.var$cos2, eje_y)),
+    rowSums(extraer_plano(res_mfa$quanti.var$cos2, eje_y))
+  )
+  mod_filtradas <- coords_activas[cos2_plano >= 0.15, , drop = FALSE]
+
+  coords_sup_q_all <- if (!is.null(res_mfa$quali.var.sup)) {
+    extraer_plano(res_mfa$quali.var.sup$coord, eje_y)
+  } else {
+    matrix(numeric(0), ncol = 2)
+  }
+  coords_sup_num_all <- if (!is.null(res_mfa$quanti.var.sup)) {
+    extraer_plano(res_mfa$quanti.var.sup$coord, eje_y)
+  } else {
+    matrix(numeric(0), ncol = 2)
+  }
+
+  x_rango <- range(c(
+    mod_filtradas[, 1], coords_sup_q_all[, 1], coords_sup_num_all[, 1],
+    centros_grupos[, 2]
+  ))
+  y_rango <- range(c(
+    mod_filtradas[, 2], coords_sup_q_all[, 2], coords_sup_num_all[, 2],
+    centros_grupos[, 3]
+  ))
+
+  # A) Modalidades activas (cajitas blancas)
+  ade4::s.label(
+    dfxy = mod_filtradas,
+    xax = 1,
+    yax = 2,
+    clabel = 0.50,
+    boxes = TRUE,
+    xlim = x_rango + c(-0.8, 0.8),
+    ylim = y_rango + c(-0.5, 0.5),
+    sub = paste0(
+      "Activas, Suplementarias y Grupos (Dim 1–", eje_y, ")"
+    ),
+    csub = 0.95
+  )
+  abline(h = 0, v = 0, lty = 2, col = "gray60")
+
+  # B) Modalidades CUALITATIVAS SUPLEMENTARIAS en cajitas (borde azul)
+  if (!is.null(res_mfa$quali.var.sup)) {
+    coords_sup_q <- coords_sup_q_all
+    cos2_sup_q   <- rowSums(extraer_plano(res_mfa$quali.var.sup$cos2, eje_y))
+    sup_q_filt   <- coords_sup_q[cos2_sup_q >= 0.05, , drop = FALSE]
+
+    if (nrow(sup_q_filt) > 0) {
+      etiq_sq <- rownames(sup_q_filt)
+      w_sq    <- strwidth(etiq_sq, cex = 0.60, font = 3) * 1.15
+      h_sq    <- strheight(etiq_sq, cex = 0.60, font = 3) * 1.45
+
+      rect(
+        xleft   = sup_q_filt[, 1] - w_sq / 2,
+        ybottom = sup_q_filt[, 2] - h_sq / 2,
+        xright  = sup_q_filt[, 1] + w_sq / 2,
+        ytop    = sup_q_filt[, 2] + h_sq / 2,
+        col     = "#f0f7ff",
+        border  = "#005a8d",
+        lwd     = 1
+      )
+
+      text(
+        x      = sup_q_filt[, 1],
+        y      = sup_q_filt[, 2],
+        labels = etiq_sq,
+        col    = "#005a8d",
+        font   = 3,
+        cex    = 0.60
+      )
+    }
+  }
+
+  # C) Variables CUANTITATIVAS SUPLEMENTARIAS con flecha y cajita (borde rojo)
+  if (!is.null(res_mfa$quanti.var.sup)) {
+    coords_sup_num <- coords_sup_num_all
+
+    if (nrow(coords_sup_num) > 0 && ncol(coords_sup_num) >= 2) {
+      arrows(
+        x0 = 0, y0 = 0,
+        x1 = coords_sup_num[, 1], y1 = coords_sup_num[, 2],
+        col = "#b22222", lwd = 1.4, length = 0.08
+      )
+
+      etiq_sn <- rownames(coords_sup_num)
+      w_sn    <- strwidth(etiq_sn, cex = 0.62, font = 4) * 1.15
+      h_sn    <- strheight(etiq_sn, cex = 0.62, font = 4) * 1.45
+
+      rect(
+        xleft   = coords_sup_num[, 1] - w_sn / 2,
+        ybottom = coords_sup_num[, 2] - h_sn / 2,
+        xright  = coords_sup_num[, 1] + w_sn / 2,
+        ytop    = coords_sup_num[, 2] + h_sn / 2,
+        col     = "#fff5f5",
+        border  = "#b22222",
+        lwd     = 1
+      )
+
+      text(
+        x      = coords_sup_num[, 1],
+        y      = coords_sup_num[, 2],
+        labels = etiq_sn,
+        col    = "#b22222",
+        font   = 4,
+        cex    = 0.62
+      )
+    }
+  }
+
+  # D) Cajitas coloreadas de los grupos al final (encima)
+  x_g <- centros_grupos[, 2]
+  y_g <- centros_grupos[, 3]
+
+  ancho_caja <- strwidth(etiquetas_g, cex = 0.75, font = 2) * 1.30
+  alto_caja  <- strheight(etiquetas_g, cex = 0.75, font = 2) * 1.45
+
+  rect(
+    xleft   = x_g - ancho_caja / 2,
+    ybottom = y_g - alto_caja / 2,
+    xright  = x_g + ancho_caja / 2,
+    ytop    = y_g + alto_caja / 2,
+    col     = paleta,
+    border  = "white",
+    lwd     = 1.2
   )
 
-p12 <- ggplot2::ggplot(
-  d_ind,
-  ggplot2::aes(x = Dim.1, y = Dim.2, colour = Segmento)
-) +
-  ggplot2::geom_hline(yintercept = 0, colour = "grey85", linewidth = 0.4) +
-  ggplot2::geom_vline(xintercept = 0, colour = "grey85", linewidth = 0.4) +
-  ggplot2::geom_point(alpha = 0.18, size = 0.7) +
-  ggplot2::geom_point(
-    data = centroides, shape = 18, size = 3.2, colour = "black"
-  ) +
-  ggrepel::geom_label_repel(
-    data = centroides,
-    ggplot2::aes(label = as.character(Cluster)),
-    size = 3.1, seed = 2026, max.overlaps = 20,
-    show.legend = FALSE
-  ) +
-  ggplot2::scale_colour_brewer(palette = "Paired") +
-  ggplot2::guides(
-    colour = ggplot2::guide_legend(ncol = 2, byrow = TRUE)
-  ) +
-  ggplot2::labs(
-    title = "Grupos en Dim 1–2",
-    subtitle = "Puntos: anuncios; etiquetas: centroides de grupo",
-    x = "Dim 1", y = "Dim 2", colour = NULL
-  ) +
-  tema_u() +
-  ggplot2::theme(legend.text = ggplot2::element_text(size = 9))
+  text(
+    x      = x_g,
+    y      = y_g,
+    labels = etiquetas_g,
+    col    = "white",
+    font   = 2,
+    cex    = 0.75
+  )
 
-p13 <- ggplot2::ggplot(
-  d_ind,
-  ggplot2::aes(x = Dim.1, y = Dim.3, colour = Segmento)
-) +
-  ggplot2::geom_hline(yintercept = 0, colour = "grey85", linewidth = 0.4) +
-  ggplot2::geom_vline(xintercept = 0, colour = "grey85", linewidth = 0.4) +
-  ggplot2::geom_point(alpha = 0.18, size = 0.7) +
-  ggplot2::geom_point(
-    data = centroides, shape = 18, size = 3.2, colour = "black"
-  ) +
-  ggrepel::geom_label_repel(
-    data = centroides,
-    ggplot2::aes(label = as.character(Cluster)),
-    size = 3.1, seed = 2026, max.overlaps = 20,
-    show.legend = FALSE
-  ) +
-  ggplot2::scale_colour_brewer(palette = "Paired") +
-  ggplot2::guides(
-    colour = ggplot2::guide_legend(ncol = 2, byrow = TRUE)
-  ) +
-  ggplot2::labs(
-    title = "Grupos en Dim 1–3",
-    subtitle = "Puntos: anuncios; etiquetas: centroides de grupo",
-    x = "Dim 1", y = "Dim 3", colour = NULL
-  ) +
-  tema_u() +
-  ggplot2::theme(legend.text = ggplot2::element_text(size = 9))
+  # Leyenda discreta en la esquina inferior izquierda del panel derecho
+  legend(
+    "bottomleft",
+    inset = c(0.01, 0.08),
+    legend = c("Activas", "Sup. Cualitativas", "Sup. Cuantitativas"),
+    pch    = c(22, 22, 22),
+    col    = c("black", "#005a8d", "#b22222"),
+    pt.bg  = c("white", "#f0f7ff", "#fff5f5"),
+    pt.cex = 1.4,
+    cex    = 0.68,
+    bg     = "white",
+    box.col = "gray80",
+    xpd = NA
+  )
+}
 
-p12
-p13
+par(mfrow = c(2, 2))
+dibujar_plano_afm(2)
+dibujar_plano_afm(3)
 ```
 
 La proyección confirma la lectura: los grupos se ordenan por bloques, pero se solapan en el centro. Los grupos operativos se separan mejor porque sus categorías son casi deterministas; los grupos de perfil del animal se mezclan más.
