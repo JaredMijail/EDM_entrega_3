@@ -5442,22 +5442,22 @@
       "checksum": "8e27fa3b7b643383c3fb3d37aca118a4"
     },
     "data/afm_resultados.rds": {
-      "checksum": "3fa3fe4b9d67bcc733ac3958b8aee981"
+      "checksum": "b41ccc092c837be42904ced824bdcfda"
     },
     "data/agrupamiento_afm_resultados.rds": {
-      "checksum": "b48d58e453d00514a6ea466ef8325208"
+      "checksum": "1c044834675d7ab07adbac86e3e6f89a"
     },
     "data/petfinder_enriquecido_final.csv": {
       "checksum": "19b4d4611e863120c7cb98f0d7e0bd3d"
     },
     "index.qmd": {
-      "checksum": "9ddbf30e4b8101b097d6b0c342e2cf67"
+      "checksum": "63328f6085795acffb2244f1657a5647"
     },
     "instalar_paquetes.R": {
       "checksum": "b468bd1a461a570859e9631e0f210393"
     },
     "styles.css": {
-      "checksum": "b4d9d818e025c257ec01f2f56924579e"
+      "checksum": "b49904bd4cca890136cd12d38ae682c7"
     }
   },
   "users": null
