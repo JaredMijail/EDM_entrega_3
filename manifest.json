@@ -5433,16 +5433,22 @@
       "checksum": "e25e12bebc8c89fddf1fc73f3ae63abc"
     },
     "agrupamiento_afm.qmd": {
-      "checksum": "7b628e75718736a6b00c8dbbb912bcc7"
+      "checksum": "a5be0347917179b9d9101c091611d679"
     },
     "agrupamiento.qmd": {
-      "checksum": "0b7e546d842f955d6eaffb94d061936a"
+      "checksum": "00d8847304549927926075503431c130"
     },
     "data/acm_resultados.rds": {
       "checksum": "8e27fa3b7b643383c3fb3d37aca118a4"
     },
     "data/afm_resultados.rds": {
       "checksum": "b41ccc092c837be42904ced824bdcfda"
+    },
+    "data/agrupamiento_acm_hcl.rds": {
+      "checksum": "4638742e6e8b340d77db2bae78606e42"
+    },
+    "data/agrupamiento_afm_cache.rds": {
+      "checksum": "04b337f03161035b2d644fb8689d0e38"
     },
     "data/agrupamiento_afm_resultados.rds": {
       "checksum": "1c044834675d7ab07adbac86e3e6f89a"
