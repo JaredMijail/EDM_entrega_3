@@ -60,3 +60,112 @@ figcaption {
 .cell-output-display {
   overflow-x: auto;
 }
+
+/* ==========================================================================
+   Página de inicio (index.qmd)
+   ========================================================================== */
+
+body:has(.edm-landing) {
+  background: linear-gradient(180deg, #f8fafc 0%, #f4f7fb 55%, #eef3f8 100%);
+}
+
+body:has(.edm-landing) .quarto-title .title {
+  border-bottom: 3px solid var(--acm-accent);
+  padding-bottom: 0.35rem;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 2.35rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.edm-landing {
+  max-width: 1120px;
+  margin: 1.2rem auto 0;
+  color: var(--acm-text);
+}
+
+.edm-meta,
+.edm-previous {
+  margin-bottom: 1.1rem;
+  font-size: 1.02rem;
+}
+
+.edm-meta p,
+.edm-previous p {
+  margin-bottom: 0.45rem;
+}
+
+.edm-previous {
+  padding-top: 0.25rem;
+}
+
+.edm-label {
+  color: var(--acm-text);
+}
+
+.edm-empty {
+  color: var(--acm-muted);
+}
+
+.edm-previous a {
+  color: #1e6091;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  word-break: break-all;
+}
+
+.edm-previous a:hover {
+  color: var(--acm-accent);
+}
+
+.edm-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.05rem 1.35rem;
+  margin-top: 1.15rem;
+}
+
+.edm-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 4.85rem;
+  padding: 0.9rem 1.15rem;
+  border: 1px solid #d7dde7;
+  border-top: 4px solid var(--acm-accent);
+  border-radius: 0.65rem;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 2px 5px rgba(26, 58, 92, 0.06);
+  text-decoration: none;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.edm-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--acm-secondary);
+  border-top-color: var(--acm-accent);
+  box-shadow: 0 8px 18px rgba(26, 58, 92, 0.12);
+  text-decoration: none;
+}
+
+.edm-card-title {
+  color: #1e5f8e;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.08rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.edm-card-desc {
+  margin-top: 0.3rem;
+  color: var(--acm-muted);
+  font-size: 0.87rem;
+  line-height: 1.35;
+}
+
+@media (max-width: 720px) {
+  .edm-grid {
+    grid-template-columns: 1fr;
+  }
+}
